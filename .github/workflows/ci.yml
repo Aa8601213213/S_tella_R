@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    name: TypeScript, Lint, Unit Tests & Next.js Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        run: npx next typegen && npx tsc --noEmit
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Unit tests
+        run: pnpm test
+
+      - name: Production build
+        run: pnpm build
+
+  contracts:
+    name: Stellar Smart Contracts (Rust & wasm32v1-none)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32v1-none
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Run contract unit tests
+        run: cargo test --workspace --lib --locked
+
+      - name: Build wasm32v1-none release artifact
+        run: cargo build --workspace --release --target wasm32v1-none --locked
+
+      - name: Enforce 128 KB Stellar WASM limit
+        run: |
+          WASM="target/wasm32v1-none/release/tella_policy.wasm"
+          SIZE=$(wc -c < "$WASM")
+          echo "Compiled tella_policy.wasm size: ${SIZE} bytes"
+          if [ "$SIZE" -gt 131072 ]; then
+            echo "::error::WASM exceeds 128 KB Stellar limit ($SIZE bytes)"
+            exit 1
+          fi

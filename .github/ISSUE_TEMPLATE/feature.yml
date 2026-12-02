@@ -1,0 +1,40 @@
+name: Feature / Protocol Upgrade
+description: Scoped Stellar contract, RPC, SEP, or chat-wallet feature
+title: "feat: "
+labels: ["enhancement", "drips-wave"]
+body:
+  - type: dropdown
+    id: complexity
+    attributes:
+      label: Drips Complexity Tier
+      options:
+        - "Trivial (100)"
+        - "Medium (150)"
+        - "High (200)"
+    validations:
+      required: true
+  - type: textarea
+    id: motivation
+    attributes:
+      label: Motivation & Stellar Alignment
+      description: What problem does this solve for Stellar users or contributors?
+    validations:
+      required: true
+  - type: textarea
+    id: spec
+    attributes:
+      label: Technical Specification & Target Files
+      description: Exact contracts, routes, migrations, or lib modules to create/modify.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance Criteria
+      value: |
+        - [ ] Strict TypeScript / Rust compilation passes with zero warnings
+        - [ ] Unit tests cover happy path + error/auth edge cases
+        - [ ] CI (`ci.yml`) is 100% green
+        - [ ] Docs updated if env vars, migrations, or contract IDs changed
+    validations:
+      required: true

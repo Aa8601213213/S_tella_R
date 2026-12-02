@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security Vulnerability (Private Advisory)
+    url: https://github.com/tella-cash/S_tella_R/security/advisories/new
+    about: Please report security issues privately — never in a public issue.
+  - name: Architecture & Protocol Spec
+    url: https://github.com/tella-cash/S_tella_R/blob/main/ARCHITECTURE.md
+    about: Read the system architecture, Soroban policy contract layout, and Stellar RPC flow.

@@ -1,34 +1,28 @@
-# tella
+# Tella Stellar (`tella-cash/S_tella_R`)
 
-[![License: MIT](https://img.shields.io/github/license/tella-cash/tella-cash?style=flat-square)](LICENSE)
+[![License: MIT](https://img.shields.io/github/license/tella-cash/S_tella_R?style=flat-square)](LICENSE)
+[![CI](https://img.shields.io/github/actions/workflow/status/tella-cash/S_tella_R/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/tella-cash/S_tella_R/actions/workflows/ci.yml)
+[![Built on Stellar](https://img.shields.io/badge/Stellar-Protocol%2027%20%7C%20Testnet%20MVP-7D00FF?style=flat-square)](https://stellar.org)
 [![Conventional Commits](https://img.shields.io/badge/commits-conventional-fe5196?style=flat-square&logo=conventionalcommits)](https://www.conventionalcommits.org)
-[![Built on Stellar](https://img.shields.io/badge/built%20on-Stellar-7D00FF?style=flat-square)](https://stellar.org)
 
-**A USDC wallet you talk to. No app, no seed phrase — just WhatsApp or
-Telegram.**
+**A conversational Stellar USDC wallet inside WhatsApp and Telegram — backed by PIN/WebAuthn confirmation, a Protocol 27 Stellar Smart Contract spend-policy & timelock escrow (`contracts/tella-policy`), and zero-login panic freeze.**
 
-tella holds a real, self-custodial USDC wallet on Stellar for you and lets
-you send and receive money by chatting: `send 5 usdc to +234…`, `what's my
-address?`, `balance`. Every send is confirmed with a PIN or a device
-passkey before anything moves, large sends sit in a 24-hour window you can
-cancel, and a panic code freezes the account from any device if your phone
-is ever lost.
-
-<p align="center">
-  <em>Live at → <a href="https://www.tella.cash">tella.cash</a></em>
-</p>
+> **Deployment status — read honestly before testing:**
+> This repository is currently a **Stellar Testnet MVP**. Do **not** confuse it with `tella.cash`, which currently serves the separate Circle/Arc repository (`tella-cash/tella-cash`). Stellar deployment state is tracked transparently in [`.deployments/testnet.json`](.deployments/testnet.json) and [`.deployments/mainnet.json`](.deployments/mainnet.json).
 
 ---
 
 ## Table of contents
 
 - [Why this exists](#why-this-exists)
+- [How Tella Stellar differs from ecosystem peers](#how-tella-stellar-differs-from-ecosystem-peers)
 - [How it works](#how-it-works)
+- [Architecture & smart contract](#architecture--smart-contract)
 - [Tech stack](#tech-stack)
 - [Getting started](#getting-started)
 - [Environment variables](#environment-variables)
 - [Documentation](#documentation)
-- [Contributing](#contributing)
+- [Contributing & Drips Wave](#contributing--drips-wave)
 - [Security](#security)
 - [License](#license)
 
@@ -36,102 +30,90 @@ is ever lost.
 
 ## Why this exists
 
-Sending USDC still means downloading a wallet app, protecting a seed
-phrase, and copy-pasting addresses between apps — a real barrier for
-someone who just wants to send their sister rent money. Everyone already
-has WhatsApp or Telegram open. tella puts the wallet there instead of
-asking people to leave the conversation they're already having.
+Sending USDC still means downloading a wallet app, protecting a seed phrase, and copy-pasting addresses between apps — a real barrier for someone who just wants to send family support or pay a teammate. Everyone already has WhatsApp or Telegram open. Tella puts the Stellar wallet inside the chat they already use, wrapped in guardrails designed for lost or stolen phones:
 
-Built for phone-first, chat-first users moving USDC in and out of Naira,
-where the failure mode of a typical wallet — a typo'd address, a
-misunderstood gas fee, a lost seed phrase — isn't a inconvenience, it's the
-whole month's money gone.
+- **Nothing moves from a "yes" typed in chat.** Every transfer requires a single-use browser confirmation link authorized by Face ID / Touch ID (WebAuthn) or a rate-limited PIN.
+- **On-chain spend caps & 24-hour delayed holds.** Large transfers can be escrowed on Stellar for 24 hours via `contracts/tella-policy`, giving the owner a full day to notice and cancel before funds reach the recipient.
+- **Asymmetric panic freeze.** A panic code or registered guardian can freeze outbound transfers and block pending hold releases from any device without logging in — and can never spend or unfreeze.
+
+## How Tella Stellar differs from ecosystem peers
+
+| Capability | Custodial WhatsApp Bots (e.g. Azza) | Standalone Passkey Wallets (e.g. Veil) | Read-Only Alert Bots (e.g. Stellar Alerts) | **Tella Stellar (`S_tella_R`)** |
+|------------|--------------------------------------|----------------------------------------|--------------------------------------------|---------------------------------|
+| **Dual-channel chat UX (WhatsApp + Telegram)** | WhatsApp only | Mobile/Web app | Notifications / mini-app | **Full conversational execution on WhatsApp + Telegram** |
+| **On-chain 24h large-send timelock escrow** | Off-chain only | Not built-in | N/A | **Enforced on-chain in `contracts/tella-policy` (Protocol 27)** |
+| **Asymmetric guardian panic freeze** | Support-ticket driven | Wallet-owner only | Alert only | **Owner OR guardian freezes on-chain; only owner unfreezes** |
+| **Local open-source reproducibility** | Closed source | Open source | Open source | **Open source with deterministic local NLP fallback (zero private AI keys required)** |
 
 ## How it works
 
-1. **Message the bot.** WhatsApp or Telegram; a wallet is generated and
-   funded automatically on first contact.
-2. **Send by phone number, saved name, or address** — `send 5 usdc to
-   +234801…`, `send 5 to mum`, or a raw Stellar address.
-3. **Confirm on a secure page.** A confirm link opens in-browser; you
-   approve with a PIN or your device's Face ID / fingerprint (WebAuthn).
-   Nothing moves from a "yes" typed in chat.
-4. **Large sends wait 24 hours.** Above a threshold, a send is authorized
-   immediately but executes a day later — a window to notice and freeze if
-   it wasn't you.
-5. **Lost your phone? Freeze it from anywhere.** A panic code (issued the
-   first time you receive money) stops every outbound send from any
-   device, no login required. It can only freeze — it can never spend or
-   unfreeze, so it's safe to write down.
+1. **Message the bot** on WhatsApp or Telegram; a Stellar testnet wallet is provisioned and given its USDC trustline automatically on first contact.
+2. **Send by phone number, saved contact name, or Stellar `G...` address** — e.g. `send 5 usdc to +234801…`, `send 10 to amara`, or `balance`.
+3. **Confirm on a secure page** using WebAuthn (Face ID / fingerprint) or PIN.
+4. **Large sends enter a 24-hour timelock** (`lib/sends/tiers.ts` and on-chain via `contracts/tella-policy`), where the owner can cancel at any time before release.
+5. **Lost phone? Pull the panic switch** at `/panic` from any browser with your panic code to halt every outbound send and block pending hold releases immediately.
 
-Wallets are **self-custodial**: each user gets their own Stellar keypair,
-generated and envelope-encrypted (AES-256-GCM) at rest. tella never stores
-a raw private key, and decrypts one only for the instant it takes to sign
-a transaction you've already confirmed. See [SECURITY.md](SECURITY.md) for
-the full key-handling and threat model.
+> **Custody transparency:** On the Testnet MVP web backend, user keypairs are server-generated and AES-256-GCM envelope-encrypted at rest (`lib/wallet/secret-envelope.ts`). This is **server-managed encrypted custody**, **not** non-custodial. Moving to KMS / non-custodial passkey smart accounts (`smart-account-kit` + OpenZeppelin Relayer) is a documented hard blocker before Stellar Mainnet launch — see [SECURITY.md](SECURITY.md) and [ARCHITECTURE.md](ARCHITECTURE.md).
+
+---
+
+## Architecture & smart contract
+
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the full system diagram, 3-tier storage/TTL layout, authorization tree, and Mainnet cutover plan.
+
+- **Smart contract:** [`contracts/tella-policy/src/lib.rs`](contracts/tella-policy/src/lib.rs) (`soroban-sdk` v27, `wasm32v1-none` ≤ 128 KB, atomic `__constructor`, `#[contractevent]`, `#[contracterror]`, fine-grained `persistent()` storage + proactive `extend_ttl`, outer-layer `require_auth()`).
+- **Contract deployment script:** [`scripts/deploy-policy-contract.sh`](scripts/deploy-policy-contract.sh) targeting `.deployments/testnet.json` and `.deployments/mainnet.json`.
+- **Stellar RPC & contract client:** [`lib/wallet/rpc.ts`](lib/wallet/rpc.ts) and [`lib/wallet/policy-contract.ts`](lib/wallet/policy-contract.ts).
+- **SEP-1 metadata:** [`public/.well-known/stellar.toml`](public/.well-known/stellar.toml).
 
 ---
 
 ## Tech stack
 
-| Layer            | Technology                                         |
-| ----------------- | --------------------------------------------------- |
-| Framework         | Next.js 16 (App Router), React 19, TypeScript       |
-| Styling           | Tailwind CSS v4                                     |
-| Database          | Supabase (Postgres)                                 |
-| Blockchain        | Stellar — `@stellar/stellar-sdk` v17, classic payments + trustlines |
-| Messaging         | Twilio + Meta Cloud API (WhatsApp), Telegram Bot API |
-| Device auth       | WebAuthn (`@simplewebauthn`) + PIN fallback         |
-| Intent parsing    | sendam-ai (external service, free-form message decoding)   |
-| Deployment        | Vercel (app) + a standalone worker (Horizon payment streaming) |
+| Layer | Technology |
+|-------|------------|
+| Smart Contract | Rust, `soroban-sdk` v27 (`wasm32v1-none`), Stellar Asset Contract (USDC SAC) |
+| Framework | Next.js 16 (App Router), React 19, TypeScript (strict), Tailwind CSS v4 |
+| Blockchain Client | `@stellar/stellar-sdk` v17 — Stellar RPC (`rpc.Server`) + Horizon streaming |
+| Database | Supabase (Postgres) with 28 numbered migrations & RLS |
+| Messaging | Twilio + Meta Cloud API (WhatsApp), Telegram Bot API |
+| Device Auth | WebAuthn (`@simplewebauthn`) + scrypt PIN with DB-enforced rate limiting |
+| Intent Parsing | Local deterministic decoder by default (`lib/sendam-ai/local-fallback.ts`); optional external `sendam-ai` |
+| Deployment | Dedicated Stellar Vercel deployment + standalone worker (`workers/stellar-stream-worker.ts`) |
 
 ---
 
 ## Getting started
 
-**Prerequisites:** Node.js 20+, pnpm, a Supabase project, a Stellar
-Testnet account (free — see below).
+**Prerequisites:** Node.js 22+, pnpm 10+, Rust (with `wasm32v1-none`), Stellar CLI v27+, and a Supabase project (for full bot flows).
 
 ```bash
-# Clone the repository
-git clone https://github.com/tella-cash/tella-cash.git
-cd tella-cash
+# Clone this repository
+git clone https://github.com/tella-cash/S_tella_R.git
+cd S_tella_R
 
 # Install dependencies
 pnpm install
 
-# Copy the example environment file and fill in your values
+# Copy example env (SENDAM_AI_BASE_URL is optional — local fallback runs out of the box)
 cp .env.example .env
 
-# Apply database migrations (see migrations/README.md)
-psql "$SUPABASE_DB_URL" -f migrations/0001_biometric_confirm.sql
-# ...apply every migrations/000N_*.sql file in order
-
-# Start the development server
-pnpm dev
-```
-
-The app will be available at `http://localhost:3000`.
-
-```bash
-# Type-check the codebase
+# Run web verification checks
 npx tsc --noEmit
-
-# Lint
 pnpm lint
-
-# Run the test suite
 pnpm test
-
-# Production build
 pnpm build
+
+# Run Stellar smart contract tests & build wasm32v1-none artifact
+rustup target add wasm32v1-none
+cargo test --workspace
+stellar contract build
 ```
 
-To actually send/receive on Stellar Testnet, you also need the standalone
-payment-detection worker running (see
-[`workers/stellar-stream-worker.ts`](workers/stellar-stream-worker.ts)):
+Start the local web server and payment-detection worker:
 
 ```bash
+pnpm dev
 npx tsx workers/stellar-stream-worker.ts
 ```
 
@@ -139,51 +121,42 @@ npx tsx workers/stellar-stream-worker.ts
 
 ## Environment variables
 
-Copy `.env.example` to `.env` and fill in every value that isn't marked
-optional — several used to have silent fallbacks that produced a
-working-looking app with broken security, so most have none now. The
-Stellar section:
+Copy `.env.example` to `.env`. Required Stellar variables:
 
 | Variable | Required | Description |
-| --- | --- | --- |
-| `STELLAR_NETWORK` | Yes (defaults to `TESTNET`) | `TESTNET` or `PUBLIC`. Anything else fails loudly. |
-| `STELLAR_USDC_ISSUER` | Yes | Circle's USDC issuer account for the active network — see the comment in `.env.example` for the exact testnet/mainnet values, sourced from Circle's docs, not guessed. |
-| `STELLAR_WALLET_MASTER_KEY_V1` | Yes | 32 random bytes, base64 (`openssl rand -base64 32`). Encrypts every user's wallet secret key at rest. Losing it makes every wallet it encrypted unspendable. |
-| `STELLAR_STREAM_WORKER_SECRET` | Yes | Shared bearer token between the app and the streaming worker. |
-| `STELLAR_HORIZON_URL`, `STELLAR_EXPLORER_TX_URL`, `STELLAR_FRIENDBOT_URL` | No | Override the per-network defaults. |
-
-The rest — Supabase, Twilio, Meta WhatsApp, Telegram, cron auth — are
-documented inline in [`.env.example`](.env.example).
+|----------|----------|-------------|
+| `STELLAR_NETWORK` | Yes (defaults to `TESTNET`) | `TESTNET` or `PUBLIC`. Any other value throws loudly. |
+| `NEXT_PUBLIC_STELLAR_NETWORK` | Optional (defaults to `TESTNET`) | Controls the honest Testnet MVP / Mainnet banner in the UI. |
+| `STELLAR_USDC_ISSUER` | Yes | Official Circle USDC issuer (`GBBD...FLA5` testnet, `GA5Z...KZVN` mainnet). |
+| `STELLAR_RPC_URL` | Required on `PUBLIC` | Stellar RPC endpoint (defaults to `https://soroban-testnet.stellar.org` on testnet). |
+| `STELLAR_POLICY_CONTRACT_ID` | Optional | Overrides the `C...` contract ID from `.deployments/<network>.json`. |
+| `STELLAR_WALLET_MASTER_KEY_V1` | Yes | 32-byte base64 key (`openssl rand -base64 32`) for Testnet MVP envelope encryption. |
+| `STELLAR_STREAM_WORKER_SECRET` | Yes (worker) | Bearer token shared between the app and `workers/stellar-stream-worker.ts`. |
+| `SENDAM_AI_BASE_URL` | Optional | External NLP service. Leave blank to use the built-in local deterministic decoder. |
 
 ---
 
 ## Documentation
 
 | Document | What it covers |
-| --- | --- |
-| [SECURITY.md](SECURITY.md) | Key custody model, PIN/WebAuthn, freeze & panic code, responsible disclosure. |
-| [CONTRIBUTING.md](CONTRIBUTING.md) | Dev workflow, code standards, commit convention, PR checklist. |
-| [migrations/README.md](migrations/README.md) | Every schema migration, in order, with the bug or feature it exists for — including the full Arc → Stellar migration notes. |
-| [CHANGELOG.md](CHANGELOG.md) | Notable changes, newest first. |
-
-There is no separate architecture doc yet — the codebase's own comments
-carry that weight file-by-file (see `lib/wallet/`, `lib/sends/`, and
-`lib/users/wallet-gate.ts` in particular for the security model's reasoning).
+|----------|----------------|
+| [ARCHITECTURE.md](ARCHITECTURE.md) | System diagram, `tella-policy` contract storage/TTL/auth model, RPC migration, and Mainnet path. |
+| [SECURITY.md](SECURITY.md) | Custody model, WebAuthn/PIN, panic-freeze invariants, CI/supply chain, disclosure policy. |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Setup, code standards, Conventional Commits, PR verification checklist. |
+| [migrations/README.md](migrations/README.md) | All 28 Postgres schema migrations in order with safety rationale. |
+| [docs/DRIPS_BACKLOG_SEED.md](docs/DRIPS_BACKLOG_SEED.md) | Scoped contributor backlog across Trivial (100), Medium (150), and High (200) tiers. |
 
 ---
 
-## Contributing
+## Contributing & Drips Wave
 
-Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md)
-before opening a pull request, and follow the
-[Code of Conduct](CODE_OF_CONDUCT.md).
+Contributions are welcome! Pick an open issue tagged with complexity (`Trivial (100)`, `Medium (150)`, `High (200)`), follow [CONTRIBUTING.md](CONTRIBUTING.md), and link one issue per PR (`Closes #N`).
 
 ---
 
 ## Security
 
-Found a vulnerability? Please **do not** open a public issue — see
-[SECURITY.md](SECURITY.md) for how to report it privately.
+Found a vulnerability? Please **do not** open a public issue — report privately via [GitHub Security Advisories](https://github.com/tella-cash/S_tella_R/security/advisories/new). See [SECURITY.md](SECURITY.md).
 
 ---
 

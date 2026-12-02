@@ -1,0 +1,36 @@
+name: One Issue Per PR
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  pull-requests: read
+
+jobs:
+  check-linked-issue:
+    name: Verify single linked issue (Closes #N)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check PR body for issue reference
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: |
+          if [ "$PR_AUTHOR" = "dependabot[bot]" ]; then
+            echo "Skipping Dependabot PR"
+            exit 0
+          fi
+
+          COUNT=$(printf '%s' "$PR_BODY" | grep -oiE '(close[sd]?|fix(e[sd])?|resolve[sd]?)[[:space:]]+#[0-9]+' | wc -l | tr -d ' ')
+          echo "Found $COUNT closing issue reference(s)"
+
+          if [ "$COUNT" -lt 1 ]; then
+            echo "::error::Pull requests must link the issue they resolve using 'Closes #N' (or Fixes #N / Resolves #N)."
+            exit 1
+          fi
+
+          if [ "$COUNT" -gt 1 ]; then
+            echo "::error::Please keep pull requests scoped to one issue per PR (found $COUNT closing references)."
+            exit 1
+          fi

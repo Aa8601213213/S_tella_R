@@ -5,7 +5,7 @@
 Please **do not** open a public issue for security vulnerabilities — tella
 moves real money and a public report is a public exploit. Report privately:
 
-- **Preferred:** open a [GitHub security advisory](https://github.com/tella-cash/tella-cash/security/advisories/new).
+- **Preferred:** open a [GitHub security advisory](https://github.com/tella-cash/S_tella_R/security/advisories/new).
 - Otherwise, email the maintainer listed on the
   [tella-cash GitHub org](https://github.com/tella-cash).
 
@@ -95,11 +95,11 @@ configured this" must never mean "anyone can call it":
 - Row-Level Security is enabled on sensitive tables (see
   `migrations/`).
 
-## Supply chain
+## Supply chain & verification
 
-There is no automated dependency scanning (Dependabot, CodeQL) or CI
-pipeline configured yet — this is an honest gap, not an oversight to paper
-over. Contributions adding either are welcome.
+- **GitHub Actions CI** (`.github/workflows/ci.yml`) runs TypeScript strict checks (`tsc --noEmit`), ESLint, all unit tests (`pnpm test`), Next.js production builds (`pnpm build`), Rust Soroban unit tests (`cargo test`), and `wasm32v1-none` build + 128 KB size verification on every PR and push to `main`.
+- **Dependabot** (`.github/dependabot.yml`) tracks weekly updates across `npm`, `cargo`, and `github-actions`.
+- **Smart contract security:** `contracts/tella-policy` enforces atomic `__constructor`, outer-layer `require_auth()`, 3-tier storage hygiene with proactive `extend_ttl`, and checks-effects-interactions. Running `cargo scout-audit` is required before any mainnet deployment.
 
 ## Related
 

@@ -1,0 +1,28 @@
+name: Bug Report
+description: Report a reproducible defect in the Stellar wallet, worker, or smart contract
+title: "fix: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the bug and the expected behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to Reproduce
+      description: Commands, chat inputs, or test case that triggers the bug.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Fix Verification
+      value: |
+        - [ ] Regression test added that fails before the fix and passes after
+        - [ ] `pnpm test` and `cargo test` green
+    validations:
+      required: true

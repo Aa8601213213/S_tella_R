@@ -1,44 +1,23 @@
 # Scheduled jobs for tella.
 #
-# These lived in vercel.json until the account's Hobby plan turned out to
-# permit cron jobs once per day only — which failed the build outright, with
-# the error attached to a commit nobody was rebuilding. Every deployment
-# since had silently been a rebuild of an older commit that predated the
-# config. The jobs themselves are unchanged; only the thing pressing the
-# button moved.
+# Calls /api/cron/{release-holds,retry-wallets,cleanup} with CRON_SECRET.
 #
-# The routes were always designed to not care who calls them: each is a plain
-# GET gated by a bearer token (lib/cron/auth.ts), which fails closed when
-# CRON_SECRET is unset. Nothing about them assumed Vercel.
+# Guarded against unconfigured forks/staging repos: if CRON_SECRET or
+# APP_BASE_URL is not configured as a repository secret, the job exits cleanly
+# with a notice instead of spamming failed workflow runs every 10 minutes.
 #
-# Setup, once:
-#   gh secret set CRON_SECRET  --repo <owner>/<repo>   # same value as Vercel's
-#   gh secret set APP_BASE_URL --repo <owner>/<repo>   # https://www.tella.cash
-#
-# GitHub's scheduler is best-effort and can run late under load, especially
-# on the hour. That is fine for all three of these — see the notes on each —
-# but it is the reason none of them are scheduled at :00.
+# Setup once on the production deployment repository:
+#   gh secret set CRON_SECRET  --repo tella-cash/S_tella_R
+#   gh secret set APP_BASE_URL --repo tella-cash/S_tella_R
 
 name: Scheduled jobs
 
 on:
   schedule:
-    # Releases held transfers whose 24 hours have elapsed. Every 10 minutes:
-    # the hold is a day long, so ten minutes of drift is immaterial, and the
-    # job is idempotent — it claims each row atomically and a second runner
-    # finds nothing to do.
     - cron: "3,13,23,33,43,53 * * * *"
-
-    # Retries wallet provisioning that failed or stalled. Every 30 minutes;
-    # a user waiting on a wallet notices minutes, not seconds.
     - cron: "7,37 * * * *"
-
-    # Deletes expired rows: pending sends, challenges, dedupe keys, old
-    # tokens. Daily at 03:17 UTC, matching what vercel.json did.
     - cron: "17 3 * * *"
 
-  # So a job can be run by hand without waiting for its slot — useful when
-  # reconciling, and the only way to test a change to this file.
   workflow_dispatch:
     inputs:
       job:
@@ -51,8 +30,6 @@ on:
           - retry-wallets
           - cleanup
 
-# Two runs of the same job overlapping would be harmless (every route claims
-# its work atomically) but there is no reason to pay for it.
 concurrency:
   group: tella-cron-${{ github.event.schedule || inputs.job }}
   cancel-in-progress: false
@@ -83,14 +60,12 @@ jobs:
           set -euo pipefail
 
           if [ -z "${CRON_SECRET:-}" ] || [ -z "${APP_BASE_URL:-}" ]; then
-            echo "::error::CRON_SECRET and APP_BASE_URL must both be set as repository secrets."
-            exit 1
+            echo "::notice::Skipping scheduled job (${{ steps.pick.outputs.job }}) — CRON_SECRET and APP_BASE_URL secrets are not configured on this repository."
+            exit 0
           fi
 
           URL="${APP_BASE_URL%/}/api/cron/${{ steps.pick.outputs.job }}"
 
-          # Body and status captured separately so a failure prints what the
-          # route actually said rather than just a number.
           BODY_FILE=$(mktemp)
           STATUS=$(curl -sS -o "$BODY_FILE" -w '%{http_code}' \
             --max-time 300 --retry 2 --retry-delay 10 --retry-connrefused \
@@ -102,13 +77,10 @@ jobs:
           echo
 
           if [ "$STATUS" != "200" ]; then
-            # 401 here almost always means the secret drifted from Vercel's.
             echo "::error::${{ steps.pick.outputs.job }} returned HTTP $STATUS"
             exit 1
           fi
 
-          # The routes report per-table failures inside a 200 rather than
-          # failing the whole run, so a green tick would otherwise hide them.
           if grep -q '"error' "$BODY_FILE"; then
             echo "::warning::Response contains an error field — check the output above."
           fi

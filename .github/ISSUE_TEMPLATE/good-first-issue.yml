@@ -1,0 +1,30 @@
+name: Good First Issue (Drips Wave)
+description: Self-contained starter task scoped for Stellar Wave contributors
+title: "[Wave] "
+labels: ["good first issue", "drips-wave", "Trivial (100)"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Task Summary
+      description: Clear 2-3 sentence description of the change and why it matters.
+    validations:
+      required: true
+  - type: textarea
+    id: files
+    attributes:
+      label: Target Files
+      description: Exact file paths involved (e.g., `lib/wallet/policy-contract.ts`, `contracts/tella-policy/src/lib.rs`).
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance Criteria
+      value: |
+        - [ ] Implementation matches exact scope above (no unrelated edits)
+        - [ ] Unit tests added/updated and passing (`pnpm test` and/or `cargo test`)
+        - [ ] `npx tsc --noEmit`, `pnpm lint`, and `pnpm build` pass cleanly
+        - [ ] No mock/hardcoded data added to production code paths
+    validations:
+      required: true

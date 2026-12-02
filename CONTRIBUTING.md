@@ -22,8 +22,8 @@ you need to get started.
 ## Development setup
 
 ```bash
-git clone https://github.com/tella-cash/tella-cash.git
-cd tella-cash
+git clone https://github.com/tella-cash/S_tella_R.git
+cd S_tella_R
 pnpm install
 cp .env.example .env
 pnpm dev
