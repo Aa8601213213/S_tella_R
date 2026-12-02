@@ -1,0 +1,289 @@
+#![cfg(test)]
+
+extern crate std;
+
+use super::*;
+use soroban_sdk::{
+    testutils::{
+        storage::Persistent as _, Address as _, AuthorizedFunction, AuthorizedInvocation,
+        Events as _, Ledger as _,
+    },
+    token::{Client as TokenClient, StellarAssetClient},
+    Address, Env, Event as _, IntoVal, Symbol,
+};
+
+fn setup_env() -> (
+    Env,
+    Address,
+    Address,
+    Address,
+    Address,
+    Address,
+    Address,
+    Address,
+) {
+    let env = Env::default();
+    env.mock_all_auths();
+    env.ledger().set_timestamp(1_700_000_000);
+
+    let admin = Address::generate(&env);
+    let owner = Address::generate(&env);
+    let recipient = Address::generate(&env);
+    let guardian = Address::generate(&env);
+    let stranger = Address::generate(&env);
+
+    let token_admin = Address::generate(&env);
+    let sac = env.register_stellar_asset_contract_v2(token_admin);
+    let token_id = sac.address();
+    StellarAssetClient::new(&env, &token_id).mint(&owner, &100_000_000_000i128);
+
+    let contract_id = env.register(TellaPolicyContract, (&admin, &token_id));
+    (
+        env,
+        admin,
+        owner,
+        recipient,
+        guardian,
+        stranger,
+        token_id,
+        contract_id,
+    )
+}
+
+#[test]
+fn constructor_pins_admin_and_token() {
+    let (env, admin, _, _, _, _, token_id, contract_id) = setup_env();
+    let client = TellaPolicyContractClient::new(&env, &contract_id);
+
+    assert_eq!(client.get_admin(), admin);
+    assert_eq!(client.get_token(), token_id);
+}
+
+#[test]
+fn immediate_send_verifies_outer_auth_event_and_ttl() {
+    let (env, _, owner, recipient, guardian, _, token_id, contract_id) = setup_env();
+    let client = TellaPolicyContractClient::new(&env, &contract_id);
+    let token = TokenClient::new(&env, &token_id);
+
+    // 50 USDC single cap, 100 USDC daily cap, 25 USDC hold threshold
+    client.set_policy(
+        &owner,
+        &500_000_000,
+        &1_000_000_000,
+        &250_000_000,
+        &86_400,
+        &Some(guardian),
+    );
+
+    // Send 10 USDC (< 25 USDC hold threshold) -> immediate execution
+    let amount = 100_000_000i128;
+    let res = client.send_or_hold(&owner, &recipient, &amount);
+    assert_eq!(res, SendResult::Executed);
+
+    // Verify exact outer-layer + nested SAC transfer auth tree for `owner`
+    assert_eq!(
+        env.auths(),
+        std::vec![(
+            owner.clone(),
+            AuthorizedInvocation {
+                function: AuthorizedFunction::Contract((
+                    contract_id.clone(),
+                    Symbol::new(&env, "send_or_hold"),
+                    (&owner, &recipient, amount).into_val(&env),
+                )),
+                sub_invocations: std::vec![AuthorizedInvocation {
+                    function: AuthorizedFunction::Contract((
+                        token_id.clone(),
+                        Symbol::new(&env, "transfer"),
+                        (&owner, &recipient, amount).into_val(&env),
+                    )),
+                    sub_invocations: std::vec![],
+                }],
+            },
+        )]
+    );
+
+    // Verify structured #[contractevent] XDR emission
+    let expected_event = SendExecuted {
+        owner: owner.clone(),
+        to: recipient.clone(),
+        amount,
+    };
+    assert_eq!(
+        env.events().all().filter_by_contract(&contract_id),
+        std::vec![expected_event.to_xdr(&env, &contract_id)],
+    );
+
+    // Verify persistent TTL was proactively extended
+    let ttl = env.as_contract(&contract_id, || {
+        env.storage()
+            .persistent()
+            .get_ttl(&DataKey::DailySpend(owner.clone()))
+    });
+    assert!(ttl > 0);
+
+    assert_eq!(token.balance(&recipient), amount);
+}
+
+#[test]
+fn single_limit_and_rolling_daily_cap_reset_after_24h() {
+    let (env, _, owner, recipient, _, _, _, contract_id) = setup_env();
+    let client = TellaPolicyContractClient::new(&env, &contract_id);
+
+    client.set_policy(&owner, &60_000_000, &100_000_000, &0, &86_400, &None);
+
+    // Rejects > max_single
+    assert_eq!(
+        client.try_send_or_hold(&owner, &recipient, &61_000_000),
+        Err(Ok(Error::ExceedsSingleLimit))
+    );
+
+    // 60 + 40 = 100 fits daily cap
+    assert_eq!(
+        client.send_or_hold(&owner, &recipient, &60_000_000),
+        SendResult::Executed
+    );
+    assert_eq!(
+        client.send_or_hold(&owner, &recipient, &40_000_000),
+        SendResult::Executed
+    );
+
+    // 1 stroop more exceeds daily cap
+    assert_eq!(
+        client.try_send_or_hold(&owner, &recipient, &1),
+        Err(Ok(Error::ExceedsDailyLimit))
+    );
+
+    // Advance ledger timestamp past 24 hours -> window resets
+    env.ledger().set_timestamp(1_700_000_000 + 86_401);
+    assert_eq!(
+        client.send_or_hold(&owner, &recipient, &50_000_000),
+        SendResult::Executed
+    );
+}
+
+#[test]
+fn large_send_hold_escrow_timelock_and_release() {
+    let (env, _, owner, recipient, _, _, token_id, contract_id) = setup_env();
+    let client = TellaPolicyContractClient::new(&env, &contract_id);
+    let token = TokenClient::new(&env, &token_id);
+
+    // Hold anything >= 200 USDC for 24h
+    client.set_policy(&owner, &0, &0, &2_000_000_000, &86_400, &None);
+
+    let before_owner = token.balance(&owner);
+    let amount = 3_000_000_000i128; // 300 USDC
+    let outcome = client.send_or_hold(&owner, &recipient, &amount);
+    assert_eq!(outcome, SendResult::Held(1));
+
+    // Escrowed in contract, not yet delivered to recipient
+    assert_eq!(token.balance(&owner), before_owner - amount);
+    assert_eq!(token.balance(&contract_id), amount);
+    assert_eq!(token.balance(&recipient), 0);
+
+    // Early release fails with HoldStillLocked
+    assert_eq!(
+        client.try_release_hold(&1),
+        Err(Ok(Error::HoldStillLocked))
+    );
+
+    // Advance 24h -> permissionless release succeeds
+    env.ledger().set_timestamp(1_700_000_000 + 86_400);
+    client.release_hold(&1);
+
+    assert_eq!(token.balance(&contract_id), 0);
+    assert_eq!(token.balance(&recipient), amount);
+    assert_eq!(client.get_hold(&1).status, HoldStatus::Released);
+
+    // Re-releasing fails
+    assert_eq!(client.try_release_hold(&1), Err(Ok(Error::HoldNotActive)));
+}
+
+#[test]
+fn asymmetric_guardian_freeze_blocks_sends_and_hold_release_and_owner_can_cancel() {
+    let (env, _, owner, recipient, guardian, stranger, token_id, contract_id) = setup_env();
+    let client = TellaPolicyContractClient::new(&env, &contract_id);
+    let token = TokenClient::new(&env, &token_id);
+
+    client.set_policy(
+        &owner,
+        &0,
+        &0,
+        &1_000_000_000,
+        &86_400,
+        &Some(guardian.clone()),
+    );
+
+    let start_balance = token.balance(&owner);
+    let hold_amount = 1_500_000_000i128;
+    assert_eq!(
+        client.send_or_hold(&owner, &recipient, &hold_amount),
+        SendResult::Held(1)
+    );
+
+    // Stranger cannot freeze
+    assert_eq!(
+        client.try_freeze(&owner, &stranger),
+        Err(Ok(Error::Unauthorized))
+    );
+
+    // Guardian CAN freeze
+    client.freeze(&owner, &guardian);
+    assert!(client.is_frozen(&owner));
+
+    // Frozen account blocks new sends
+    assert_eq!(
+        client.try_send_or_hold(&owner, &recipient, &10_000_000),
+        Err(Ok(Error::AccountFrozen))
+    );
+
+    // Even after 24h elapses, frozen account blocks pending hold release!
+    env.ledger().set_timestamp(1_700_000_000 + 86_401);
+    assert_eq!(
+        client.try_release_hold(&1),
+        Err(Ok(Error::AccountFrozen))
+    );
+
+    // Non-owner cannot cancel hold
+    assert_eq!(
+        client.try_cancel_hold(&guardian, &1),
+        Err(Ok(Error::Unauthorized))
+    );
+
+    // Owner CAN cancel hold while frozen and reclaim escrowed USDC
+    client.cancel_hold(&owner, &1);
+    assert_eq!(client.get_hold(&1).status, HoldStatus::Cancelled);
+    assert_eq!(token.balance(&owner), start_balance);
+    assert_eq!(token.balance(&recipient), 0);
+
+    // Owner unfreezes and can transact again
+    client.unfreeze(&owner);
+    assert!(!client.is_frozen(&owner));
+    assert_eq!(
+        client.send_or_hold(&owner, &recipient, &10_000_000),
+        SendResult::Executed
+    );
+}
+
+#[test]
+fn rejects_invalid_amounts_and_policies() {
+    let (env, _, owner, recipient, _, _, _, contract_id) = setup_env();
+    let client = TellaPolicyContractClient::new(&env, &contract_id);
+
+    assert_eq!(
+        client.try_send_or_hold(&owner, &recipient, &0),
+        Err(Ok(Error::InvalidAmount))
+    );
+    assert_eq!(
+        client.try_send_or_hold(&owner, &recipient, &-5),
+        Err(Ok(Error::InvalidAmount))
+    );
+    assert_eq!(
+        client.try_set_policy(&owner, &-1, &0, &0, &86_400, &None),
+        Err(Ok(Error::InvalidPolicy))
+    );
+    assert_eq!(
+        client.try_set_policy(&owner, &0, &0, &100, &0, &None),
+        Err(Ok(Error::InvalidPolicy))
+    );
+}

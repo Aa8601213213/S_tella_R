@@ -1,0 +1,18 @@
+# SEP-0001 Stellar Info File for Tella Stellar
+# Served at /.well-known/stellar.toml
+VERSION="2.0.0"
+
+NETWORK_PASSPHRASE="Test SDF Network ; September 2015"
+
+[DOCUMENTATION]
+ORG_NAME="TELLA CORE LTD"
+ORG_DBA="Tella Stellar"
+ORG_URL="https://github.com/tella-cash/S_tella_R"
+ORG_DESCRIPTION="WhatsApp and Telegram USDC wallet on Stellar with PIN/WebAuthn confirmation, on-chain spend policies, 24h large-send timelocks, and panic-freeze protection."
+ORG_OFFICIAL_EMAIL="privacy@tella.cash"
+ORG_SUPPORT_EMAIL="legal@tella.cash"
+ORG_GITHUB="tella-cash"
+
+[[PRINCIPALS]]
+name="Tella Stellar Maintainers"
+github="tella-cash"

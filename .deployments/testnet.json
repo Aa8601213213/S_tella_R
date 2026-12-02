@@ -1,0 +1,10 @@
+{
+  "network": "TESTNET",
+  "protocol": 27,
+  "contractName": "tella-policy",
+  "contractId": "",
+  "usdcSacId": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+  "status": "pending_deploy",
+  "deployedAt": null,
+  "deployTxHash": null
+}

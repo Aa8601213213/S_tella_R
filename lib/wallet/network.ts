@@ -48,6 +48,35 @@ export function horizonUrl(): string {
 }
 
 /**
+ * The Stellar RPC endpoint for smart-contract simulation, invocation, and
+ * event queries. Testnet defaults to SDF's public RPC; mainnet requires an
+ * explicit provider URL (STELLAR_RPC_URL) so production traffic never silently
+ * depends on an unconfigured default.
+ */
+export function stellarRpcUrl(): string {
+  const override = process.env.STELLAR_RPC_URL?.trim();
+  if (override) return override;
+  if (isMainnet()) {
+    throw new Error(
+      "Missing STELLAR_RPC_URL environment variable for Stellar Mainnet",
+    );
+  }
+  return "https://soroban-testnet.stellar.org";
+}
+
+/**
+ * Official Circle USDC Stellar Asset Contract (SAC) address for the active
+ * network. Distinct from the classic issuer `G...` address (used for trustlines).
+ */
+export function usdcSacAddress(): string {
+  const override = process.env.STELLAR_USDC_SAC_ADDRESS?.trim();
+  if (override) return override;
+  return isMainnet()
+    ? "CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75"
+    : "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA";
+}
+
+/**
  * The Circle-issued USDC asset this deployment recognizes, as a
  * (code, issuer) pair. Filtering balances and payments by this PAIR — never
  * by asset code alone — matters because Stellar lets anyone issue an asset

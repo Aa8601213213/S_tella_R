@@ -1,0 +1,10 @@
+{
+  "network": "PUBLIC",
+  "protocol": 27,
+  "contractName": "tella-policy",
+  "contractId": "",
+  "usdcSacId": "CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75",
+  "status": "pending_deploy",
+  "deployedAt": null,
+  "deployTxHash": null
+}

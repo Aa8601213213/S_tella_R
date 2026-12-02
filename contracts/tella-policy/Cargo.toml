@@ -1,0 +1,16 @@
+[package]
+name = "tella-policy"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "On-chain spend limits, 24-hour delayed large-send escrows, and guardian panic-freeze policy enforcement for Tella USDC wallets on Stellar."
+publish = false
+
+[lib]
+crate-type = ["lib", "cdylib"]
+
+[dependencies]
+soroban-sdk = { workspace = true }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }
