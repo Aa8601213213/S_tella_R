@@ -59,7 +59,7 @@ export default function DataDeletionPage() {
               href={`mailto:${SITE.privacyEmail}`}
               className="legal-link"
             >
-              <Placeholder>[privacy@yourdomain.com]</Placeholder>
+              {SITE.privacyEmail}
             </a>{" "}
             from the email address linked to your account, or — if you only
             ever used WhatsApp — include the phone number registered with
@@ -77,7 +77,7 @@ export default function DataDeletionPage() {
         <ul>
           <li>your profile, display name, and any labels or memos you saved;</li>
           <li>
-            your saved payment details (bank-account details for NGN cash-out);
+            your saved contacts and beneficiary labels;
           </li>
           <li>
             your saved recipients and any contextual memory the assistant has
@@ -171,7 +171,7 @@ export default function DataDeletionPage() {
           For anything about this process, contact our Data Protection
           Officer at{" "}
           <a href={`mailto:${SITE.privacyEmail}`} className="legal-link">
-            <Placeholder>[privacy@yourdomain.com]</Placeholder>
+            {SITE.privacyEmail}
           </a>
           . You also have the right to lodge a complaint with the{" "}
           <strong>Nigeria Data Protection Commission (NDPC)</strong> if
@@ -194,13 +194,5 @@ function Section({
       <h2 className="font-display text-2xl text-ink-900">{title}</h2>
       <div className="mt-3 space-y-4 text-ink-700">{children}</div>
     </section>
-  );
-}
-
-function Placeholder({ children }: { children: React.ReactNode }) {
-  return (
-    <span className="rounded bg-accent-50 px-1.5 py-0.5 font-mono text-[0.8em] text-accent-700">
-      {children}
-    </span>
   );
 }

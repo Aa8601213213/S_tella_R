@@ -69,7 +69,9 @@ export function Hero() {
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-75" />
               <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500" />
             </span>
-            Live on WhatsApp and Telegram, settles on Stellar in ~5s
+            {SITE.isMainnet
+              ? "Live on Stellar Mainnet · WhatsApp & Telegram · ~5s finality"
+              : "Stellar Testnet MVP · WhatsApp & Telegram · ~5s finality"}
           </motion.div>
 
           <MaskReveal
@@ -162,9 +164,9 @@ export function Hero() {
             variants={stagger(0.08, 0.85)}
             className="mt-12 hidden lg:flex flex-wrap items-center gap-x-6 gap-y-3 text-[15px] md:text-base text-ink-700"
           >
-            <TrustItem icon={lockIcon} height={16} ratio={18 / 21} label="End-to-end encrypted" />
-            <TrustItem icon={coinIcon} height={16} ratio={1} label="USDC native" />
-            <TrustItem icon={lightIcon} height={14} ratio={17 / 23} label="Sub-second finality" />
+            <TrustItem icon={lockIcon} height={16} ratio={18 / 21} label="PIN & Passkey confirmed" />
+            <TrustItem icon={coinIcon} height={16} ratio={1} label="Stellar USDC native" />
+            <TrustItem icon={lightIcon} height={14} ratio={17 / 23} label="~5s Stellar finality" />
           </motion.div>
         </motion.div>
 
@@ -186,9 +188,9 @@ export function Hero() {
           animate="visible"
           className="lg:hidden flex flex-wrap justify-center items-center text-center gap-4 text-[15px] text-ink-700"
         >
-          <TrustItem icon={lockIcon} height={16} ratio={18 / 21} label="End-to-end encrypted" />
-          <TrustItem icon={coinIcon} height={16} ratio={1} label="USDC native" />
-          <TrustItem icon={lightIcon} height={14} ratio={17 / 23} label="Sub-second finality" />
+          <TrustItem icon={lockIcon} height={16} ratio={18 / 21} label="PIN & Passkey confirmed" />
+          <TrustItem icon={coinIcon} height={16} ratio={1} label="Stellar USDC native" />
+          <TrustItem icon={lightIcon} height={14} ratio={17 / 23} label="~5s Stellar finality" />
         </motion.div>
       </div>
 
@@ -244,12 +246,12 @@ function HeroPhone() {
         className="animate-drift-slow absolute -left-20 top-28 z-10 hidden w-40 items-center gap-3 rounded-2xl bg-white p-3 shadow-card ring-1 ring-ink-200/30 lg:-left-16 lg:flex xl:-left-20"
       >
         <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent-50 text-xs font-semibold text-accent-600">
-          GT
+          AO
         </div>
         <div className="flex-1 leading-tight">
-          <p className="text-[10px] uppercase tracking-wider text-ink-400">Cashed out</p>
-          <p className="font-sans text-base font-semibold leading-none tabular-nums text-ink-900">₦ 50,000</p>
-          <p className="text-[10px] text-ink-500">to GTBank</p>
+          <p className="text-[10px] uppercase tracking-wider text-ink-400">Sent on Stellar</p>
+          <p className="font-sans text-base font-semibold leading-none tabular-nums text-ink-900">25 USDC</p>
+          <p className="text-[10px] text-ink-500">to Amara · Face ID</p>
         </div>
       </motion.div>
 

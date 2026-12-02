@@ -172,10 +172,10 @@ export async function reserveSend({
 /**
  * Undo a reservation for a transfer that definitely did not happen.
  *
- * Only ever called for an unambiguous rejection — isAmbiguousFailure said the
- * request never reached Circle. A transfer whose outcome is UNKNOWN keeps its
- * row on purpose: it may have moved money, so it must keep consuming the
- * allowance and stay visible in history until a person reconciles it.
+ * Only ever called for an unambiguous rejection — isAmbiguousFailure said
+ * Stellar definitively rejected the transaction. A transfer whose outcome is
+ * UNKNOWN keeps its row on purpose: it may have moved money, so it must keep
+ * consuming the allowance and stay visible in history until a person reconciles it.
  */
 export async function releaseReservedSend(transactionId: string): Promise<void> {
   const supabase = getSupabaseAdmin();

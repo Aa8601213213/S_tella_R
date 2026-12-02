@@ -4,12 +4,12 @@ import { ChatScreen, StaticBubble, ReceiptCard } from "@/components/ui/chat-mock
 /**
  * Phone illustrations for the four feature sections. Each is a static
  * mockup (no animation) so the page doesn't have multiple competing
- * looping animations — only the hero loops. These show one frozen moment
- * of the product, chosen to communicate the feature at a glance.
+ * looping animations — only the hero loops. Every example reflects the real
+ * Stellar USDC + PIN/WebAuthn confirmation flows shipped in this repository.
  */
 
 /**
- * SendIllustration — shows a transfer in progress with a confirmation card.
+ * SendIllustration — shows a Stellar USDC transfer confirmed via Face ID / PIN.
  */
 export function SendIllustration() {
   return (
@@ -17,20 +17,20 @@ export function SendIllustration() {
       <PhoneFrame>
         <ChatScreen>
           <StaticBubble side="out" time="11:02">
-            cash out 25k to access bank
+            send 25 usdc to amara
           </StaticBubble>
           <StaticBubble side="in" time="11:02">
-            Cash out ₦ 25,000 to Access Bank ••1183? Reply yes to confirm.
+            Send 25 USDC to Amara? Tap your single-use link to confirm with Face ID or PIN.
           </StaticBubble>
           <StaticBubble side="out" time="11:03">
-            yes
+            Confirmed with PIN ✓
           </StaticBubble>
           <div className="flex justify-start">
             <ReceiptCard
-              status="Cashed out"
+              status="Sent on Stellar"
               statusTone="confirmed"
-              amount="₦ 25,000"
-              detail="to Access Bank ••1183"
+              amount="25 USDC"
+              detail="to Amara (GCKF…4Q2P)"
               reference="tx_4P7M2N"
               time="11:03"
             />
@@ -42,7 +42,7 @@ export function SendIllustration() {
 }
 
 /**
- * BalanceIllustration — shows a balance breakdown card.
+ * BalanceIllustration — shows a live Stellar USDC balance card.
  */
 export function BalanceIllustration() {
   return (
@@ -55,10 +55,10 @@ export function BalanceIllustration() {
           <div className="flex justify-start">
             <div className="w-[88%] rounded-2xl rounded-bl-md bg-white p-3 shadow-sm ring-1 ring-ink-200/40">
               <p className="text-[10px] font-medium uppercase tracking-wider text-ink-500">
-                Your available balance is
+                Your Stellar balance
               </p>
               <p className="mt-1 font-sans text-3xl font-semibold leading-none tabular-nums text-ink-900">
-                ₦ 235,125
+                148.50 USDC
               </p>
             </div>
           </div>
@@ -69,7 +69,7 @@ export function BalanceIllustration() {
 }
 
 /**
- * ReceiveIllustration — incoming payment notification.
+ * ReceiveIllustration — incoming Stellar USDC payment notification.
  */
 export function ReceiveIllustration() {
   return (
@@ -80,14 +80,14 @@ export function ReceiveIllustration() {
             <ReceiptCard
               status="Received"
               statusTone="new"
-              amount="₦ 50,000"
-              detail="from Zara Designs"
+              amount="50 USDC"
+              detail="from Zara Designs on Stellar"
               reference="tx_9X3K1B"
               time="09:22"
             />
           </div>
           <StaticBubble side="in" time="9:22">
-            Payment received - Your balance is now ₦ 182,500 and is available anytime.
+            Payment received on Stellar — your balance is now 198.50 USDC.
           </StaticBubble>
         </ChatScreen>
       </PhoneFrame>
@@ -96,7 +96,7 @@ export function ReceiveIllustration() {
 }
 
 /**
- * ContextIllustration — references prior conversation context.
+ * ContextIllustration — shows saved beneficiaries and 24h large-send protection.
  */
 export function ContextIllustration() {
   return (
@@ -104,10 +104,10 @@ export function ContextIllustration() {
       <PhoneFrame>
         <ChatScreen channel="telegram" subtitle="via Telegram">
           <StaticBubble side="out" time="Mon" channel="telegram">
-            cash out 5k to gtbank
+            send 10 usdc to chidi
           </StaticBubble>
           <StaticBubble side="in" time="Mon">
-            ✓ Cashed out ₦ 5,000 to GTBank.
+            ✓ Sent 10 USDC to Chidi on Stellar. Saved as a contact.
           </StaticBubble>
           <div className="my-1 flex items-center gap-2 text-[9px] uppercase tracking-widest text-ink-300">
             <span className="h-px flex-1 bg-ink-200" />
@@ -115,10 +115,10 @@ export function ContextIllustration() {
             <span className="h-px flex-1 bg-ink-200" />
           </div>
           <StaticBubble side="out" time="13:20" channel="telegram">
-            cash out the same again
+            send 10 to chidi
           </StaticBubble>
           <StaticBubble side="in" time="13:20">
-            Cash out ₦ 5,000 to GTBank - confirm?
+            Sending 10 USDC to Chidi — tap your confirm link to approve with Face ID or PIN.
           </StaticBubble>
         </ChatScreen>
       </PhoneFrame>

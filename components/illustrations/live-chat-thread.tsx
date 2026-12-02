@@ -25,7 +25,7 @@ type Turn =
 const SCRIPTS: Record<Channel, { turn: Turn; displayMs: number }[]> = {
   whatsapp: [
     {
-      turn: { kind: "bubble", side: "out", text: "cash out 50k to gtbank", time: "9:14" },
+      turn: { kind: "bubble", side: "out", text: "send 25 usdc to amara", time: "9:14" },
       displayMs: 1400,
     },
     { turn: { kind: "typing", side: "in" }, displayMs: 900 },
@@ -33,23 +33,23 @@ const SCRIPTS: Record<Channel, { turn: Turn; displayMs: number }[]> = {
       turn: {
         kind: "bubble",
         side: "in",
-        text: "Cash out ₦ 50,000 to GTBank ••4521 at ₦ 1,650/USDC? Reply yes to confirm.",
+        text: "Send 25 USDC to Amara (GCKF…4Q2P)? Open your secure link to confirm with Face ID or PIN.",
         time: "9:14",
       },
       displayMs: 2400,
     },
     {
-      turn: { kind: "bubble", side: "out", text: "yes", time: "9:14" },
+      turn: { kind: "bubble", side: "out", text: "Confirmed with Face ID ✓", time: "9:14" },
       displayMs: 1100,
     },
     { turn: { kind: "typing", side: "in" }, displayMs: 700 },
     {
       turn: {
         kind: "receipt",
-        status: "Cashed out",
+        status: "Sent on Stellar",
         statusTone: "confirmed",
-        amount: "₦ 50,000",
-        detail: "to GTBank ••4521",
+        amount: "25 USDC",
+        detail: "to Amara · ~5s finality",
         reference: "tx_8K2L9F",
         time: "9:14",
       },
@@ -62,8 +62,8 @@ const SCRIPTS: Record<Channel, { turn: Turn; displayMs: number }[]> = {
         kind: "receipt",
         status: "Received",
         statusTone: "new",
-        amount: "₦ 75,000",
-        detail: "from Ngozi A.",
+        amount: "50 USDC",
+        detail: "from Ngozi A. on Stellar",
         reference: "tx_3M9XQP",
         time: "16:20",
       },
@@ -74,7 +74,7 @@ const SCRIPTS: Record<Channel, { turn: Turn; displayMs: number }[]> = {
       turn: {
         kind: "bubble",
         side: "in",
-        text: "Payment received. Your balance is now ₦ 310,000 and ready to spend.",
+        text: "Payment received on Stellar. Your balance is now 185 USDC and ready to spend.",
         time: "16:20",
       },
       displayMs: 3500,

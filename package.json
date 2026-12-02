@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "tsx lib/agent/map-decoded-send.test.ts && tsx lib/sends/execute.test.ts && tsx lib/transactions/reservation.test.ts && tsx lib/agent/detect-reset-request.test.ts && tsx lib/wallet/balances.test.ts && tsx lib/wallet/network.test.ts && tsx lib/agent/detect-freeze-request.test.ts && tsx lib/agent/detect-unfreeze-request.test.ts && tsx lib/security/panic-code.test.ts && tsx lib/agent/fast-path.test.ts && tsx lib/agent/send-flow.test.ts && tsx lib/agent/confidence.test.ts && tsx lib/sends/limits.test.ts && tsx lib/sends/tiers.test.ts && tsx lib/agent/confirm-action.test.ts && tsx lib/agent/detect-command-keyword.test.ts && tsx lib/agent/beneficiary-flow.test.ts && tsx lib/beneficiaries/offer.test.ts && tsx lib/messaging/render.test.ts && tsx lib/messaging/return-link.test.ts"
+    "test": "tsx lib/agent/map-decoded-send.test.ts && tsx lib/sends/execute.test.ts && tsx lib/transactions/reservation.test.ts && tsx lib/agent/detect-reset-request.test.ts && tsx lib/wallet/balances.test.ts && tsx lib/wallet/network.test.ts && tsx lib/wallet/policy-contract.test.ts && tsx lib/sendam-ai/local-fallback.test.ts && tsx lib/agent/detect-freeze-request.test.ts && tsx lib/agent/detect-unfreeze-request.test.ts && tsx lib/security/panic-code.test.ts && tsx lib/agent/fast-path.test.ts && tsx lib/agent/send-flow.test.ts && tsx lib/agent/confidence.test.ts && tsx lib/sends/limits.test.ts && tsx lib/sends/tiers.test.ts && tsx lib/agent/confirm-action.test.ts && tsx lib/agent/detect-command-keyword.test.ts && tsx lib/agent/beneficiary-flow.test.ts && tsx lib/beneficiaries/offer.test.ts && tsx lib/messaging/render.test.ts && tsx lib/messaging/return-link.test.ts"
   },
   "dependencies": {
     "@simplewebauthn/browser": "^13.3.0",
@@ -31,13 +31,5 @@
     "eslint-config-next": "16.2.12",
     "tailwindcss": "^4",
     "typescript": "^5"
-  },
-  "pnpm": {
-    "overrides": {
-      "axios": "^1.20.0",
-      "form-data": "^4.0.6",
-      "qs": "^6.16.0",
-      "ws": "^8.21.3"
-    }
   }
 }

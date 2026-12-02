@@ -13,18 +13,18 @@ export const maxDuration = 300;
  *
  * The retry job that lib/wallet/provision.ts has always claimed exists.
  *
- * Its comment says "none → pending → failed (Circle errored; retry job will
- * pick up)", and the user is told "I couldn't set up your wallet just now —
- * I'll retry automatically". Neither was true: nothing ever retried, so a
- * user whose provisioning failed sat in wallet_status='failed' forever,
- * unable to receive or send, with a promise outstanding that no code kept.
+ * Its comment says "none → pending → failed (Stellar funding or trustline
+ * setup errored; retry job will pick up)", and the user is told "I couldn't
+ * set up your wallet just now — I'll retry automatically". Neither was true
+ * until this job landed: a user whose provisioning failed sat in
+ * wallet_status='failed' forever, unable to receive or send.
  *
  * Also picks up users stuck in 'pending' past a grace period, which is what
  * a crash between markWalletPending and setWalletActive leaves behind.
  *
- * Retrying is safe: createWalletForUser passes the user id as Circle's
- * idempotencyKey, so a wallet that was actually created before the failure
- * is returned rather than duplicated.
+ * Retrying is safe: provisionWalletForUser persists the generated Stellar
+ * address and encrypted secret before funding, so a retry resumes funding the
+ * same account rather than creating a duplicate.
  */
 export async function GET(request: Request) {
   if (!isAuthorizedCron(request)) {
@@ -48,9 +48,8 @@ export async function GET(request: Request) {
   let recovered = 0;
   let stillFailing = 0;
 
-  // Sequential, not parallel. This hits Circle's API on behalf of every
-  // stuck user at once otherwise, and a burst against the same endpoint
-  // that just failed them is not a recovery strategy.
+  // Sequential, not parallel. Avoids hammering Friendbot / Stellar Horizon on
+  // behalf of every stuck user at once when recovering from an upstream blip.
   for (const user of users) {
     const ok = await provisionWalletForUser(user.id);
     if (!ok) {
@@ -84,7 +83,7 @@ export async function GET(request: Request) {
   });
 
   // Users the retry couldn't rescue stay unable to send or receive. If this
-  // keeps firing, Circle isn't having a blip — something is actually broken.
+  // keeps firing, Stellar provisioning isn't having a blip — something is broken.
   if (stillFailing > 0) {
     raiseAlert({
       kind: "wallet_provisioning_stuck",

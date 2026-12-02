@@ -35,8 +35,8 @@ export type ExecuteSendResult =
   // The account is frozen. Distinct from wallet_inactive: nothing is wrong
   // with the wallet, the owner turned outbound off on purpose.
   | { ok: false; reason: "frozen" }
-  // Distinct from transfer_failed: the request may have reached Circle. We
-  // must not tell the user their balance is unchanged.
+  // Distinct from transfer_failed: the transaction may have reached Stellar.
+  // We must not tell the user their balance is unchanged.
   | { ok: false; reason: "transfer_unknown" }
   | { ok: false; reason: "limit"; failure: LimitFailure }
   /**
@@ -58,13 +58,13 @@ export type ExecuteSendResult =
 /**
  * Run a confirmed send. The caller owns whatever auth gate authorized it
  * (chat reply, biometric assertion, PIN). This module owns the side effects:
- * claim the pending row, check the money is there and within limits, hit
- * Circle, record how it went.
+ * claim the pending row, check the money is there and within limits, submit
+ * to Stellar, record how it went.
  *
  * The row is CLAIMED rather than deleted before the transfer. Claiming keeps
  * the same single-use guarantee — the conditional update is atomic, so a
  * duplicate confirm loses the race and bails — but leaves the row in place
- * across the Circle call. That matters because the previous delete-first
+ * across the Stellar submission. That matters because the previous delete-first
  * version threw away the only record of the attempt right before the part
  * that can time out, and then told the user "your balance is unchanged",
  * which it had no way to know. See migrations/0008_pending_send_claim.sql.
@@ -213,7 +213,7 @@ export async function executePendingSend({
     // delete can fail, and the ordering decides what a surviving row says.
     // Marked-then-orphaned reads "this went through"; deleted-without-marking
     // would leave a claimed row with a null outcome, which migration 0008's
-    // index reports as a transfer needing reconciliation against Circle. One
+    // index reports as a transfer needing reconciliation against Stellar. One
     // extra round trip buys the difference between an accurate record and a
     // false alarm about someone's money.
     await markPendingSendOutcome(claimed.id, "sent");

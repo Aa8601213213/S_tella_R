@@ -28,12 +28,10 @@ export default function TermsPage() {
         <p>
           Tella (&ldquo;Tella,&rdquo; &ldquo;tella,&rdquo; &ldquo;we,&rdquo;
           &ldquo;us&rdquo;) is a messaging-based interface that lets you hold,
-          send, and receive digital dollars (USDC), and cash out to your own
-          Nigerian bank account in Naira (NGN) — all through a WhatsApp chat.
-          These Terms of Service
+          send, and receive digital dollars (USDC) on the Stellar network — all
+          through a WhatsApp or Telegram chat. These Terms of Service
           (&ldquo;Terms&rdquo;) form a binding agreement between you and{" "}
-          <Placeholder>[Legal Entity Name, registration number, address]</Placeholder>
-          .
+          TELLA CORE LTD.
         </p>
         <p>
           By messaging our WhatsApp number, creating a wallet, or otherwise
@@ -74,20 +72,20 @@ export default function TermsPage() {
       </Section>
 
       <Section title="3. The Service">
-        <p>Through WhatsApp messages, Tella lets you:</p>
+        <p>Through WhatsApp or Telegram messages, Tella lets you:</p>
         <ul>
           <li>
-            create a non-custodial or custodial wallet (as described in-product)
-            backed by our wallet infrastructure provider;
+            create a Stellar wallet (server-managed envelope-encrypted keypair
+            on Testnet MVP, with optional on-chain policy controls via Stellar
+            smart contracts);
           </li>
-          <li>send USDC to other wallets you specify;</li>
+          <li>send USDC on Stellar to other wallets or saved contacts;</li>
           <li>
-            receive USDC and have the equivalent value reflected in your
-            balance;
+            receive USDC on Stellar and have the balance reflected in chat;
           </li>
           <li>
-            cash out to your own Nigerian bank account in Naira (NGN) at quoted
-            rates, where supported; and
+            protect outbound sends with PIN / WebAuthn confirmation, spend caps,
+            24-hour large-send holds, and an account-freeze panic code; and
           </li>
           <li>
             view balances, transaction history, and recent counterparties.
@@ -247,8 +245,7 @@ export default function TermsPage() {
           to your use of the Service. Our total aggregate liability for any
           claim arising under or related to these Terms is capped at the
           greater of (a) the fees you paid us in the three months immediately
-          before the event giving rise to the claim, or (b){" "}
-          <Placeholder>[NGN amount, e.g. ₦ 50,000]</Placeholder>.
+          before the event giving rise to the claim, or (b) 100 USDC.
         </p>
       </Section>
 
@@ -283,14 +280,12 @@ export default function TermsPage() {
 
       <Section title="15. Governing law and disputes">
         <p>
-          These Terms are governed by the laws of the{" "}
-          <Placeholder>[Federal Republic of Nigeria / other jurisdiction]</Placeholder>
-          , without regard to conflict-of-laws principles. Any dispute will be
-          resolved exclusively by the competent courts of{" "}
-          <Placeholder>[Lagos, Nigeria]</Placeholder>, except where mandatory
-          law in your place of residence grants you a different forum. The
-          parties will attempt to resolve disputes in good faith for 30 days
-          before commencing formal proceedings.
+          These Terms are governed by the laws of the Federal Republic of
+          Nigeria, without regard to conflict-of-laws principles. Any dispute
+          will be resolved exclusively by the competent courts of Lagos,
+          Nigeria, except where mandatory law in your place of residence grants
+          you a different forum. The parties will attempt to resolve disputes in
+          good faith for 30 days before commencing formal proceedings.
         </p>
       </Section>
 
@@ -301,7 +296,7 @@ export default function TermsPage() {
             href={`mailto:${SITE.legalEmail}`}
             className="legal-link"
           >
-            <Placeholder>[legal@yourdomain.com]</Placeholder>
+            {SITE.legalEmail}
           </a>
           .
         </p>
@@ -322,13 +317,5 @@ function Section({
       <h2 className="font-display text-2xl text-ink-900">{title}</h2>
       <div className="mt-3 space-y-4 text-ink-700">{children}</div>
     </section>
-  );
-}
-
-function Placeholder({ children }: { children: React.ReactNode }) {
-  return (
-    <span className="rounded bg-accent-50 px-1.5 py-0.5 font-mono text-[0.8em] text-accent-700">
-      {children}
-    </span>
   );
 }

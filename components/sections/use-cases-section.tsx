@@ -42,8 +42,8 @@ const USE_CASES: UseCase[] = [
   {
     id: "freelance",
     label: "Freelancers",
-    amount: "₦ 1,200,000",
-    sentLabel: "invoice paid",
+    amount: "750 USDC",
+    sentLabel: "client payout",
     photos: [
       {
         title: "Client call",
@@ -54,23 +54,23 @@ const USE_CASES: UseCase[] = [
       },
       {
         title: "Studio desk",
-        subtitle: "Paid today",
+        subtitle: "Settled on Stellar",
         src: "/Images/Freelancer 2.png",
         placement: "right-2 top-20 h-[230px] w-[220px] lg:right-[7%] lg:top-0 lg:h-[321px] lg:w-[307px]",
         objectPosition: "object-center",
       },
     ],
     messages: [
-      { side: "out", text: "Invoice Nova Studio for ₦ 1,200,000", time: "10:14" },
-      { side: "in", text: "Invoice ready. Send payment link to Nova Studio?", time: "10:14" },
-      { side: "out", text: "yes", time: "10:15" },
+      { side: "out", text: "what's my address?", time: "10:14" },
+      { side: "in", text: "Your Stellar address is GCKF…4Q2P. Share it to receive USDC.", time: "10:14" },
+      { side: "out", text: "balance", time: "10:42" },
       {
         side: "in",
-        text: "Payment received.",
+        text: "Payment received on Stellar.",
         time: "10:42",
         receipt: {
-          status: "Paid",
-          amount: "₦ 1,200,000",
+          status: "Received",
+          amount: "750 USDC",
           detail: "from Nova Studio",
         },
       },
@@ -79,8 +79,8 @@ const USE_CASES: UseCase[] = [
   {
     id: "night-out",
     label: "Night Out",
-    amount: "₦ 32,000",
-    sentLabel: "split settled",
+    amount: "20 USDC",
+    sentLabel: "share settled",
     photos: [
       {
         title: "Dinner table",
@@ -98,17 +98,17 @@ const USE_CASES: UseCase[] = [
       },
     ],
     messages: [
-      { side: "out", text: "Split dinner with Tobi, Ada, and Kunle", time: "21:08" },
-      { side: "in", text: "Total bill is ₦ 128,000. Everyone pays ₦ 32,000.", time: "21:08" },
-      { side: "out", text: "send my share now", time: "21:09" },
+      { side: "out", text: "send 20 usdc to tobi", time: "21:08" },
+      { side: "in", text: "Send 20 USDC to Tobi? Open your confirm link to approve with PIN or Face ID.", time: "21:08" },
+      { side: "out", text: "Confirmed with Face ID ✓", time: "21:09" },
       {
         side: "in",
-        text: "Your share is settled.",
+        text: "Settled on Stellar in ~5s.",
         time: "21:09",
         receipt: {
           status: "Sent",
-          amount: "₦ 32,000",
-          detail: "to dinner split",
+          amount: "20 USDC",
+          detail: "to Tobi",
         },
       },
     ],
@@ -116,7 +116,7 @@ const USE_CASES: UseCase[] = [
   {
     id: "families",
     label: "Families",
-    amount: "₦ 300,000",
+    amount: "180 USDC",
     sentLabel: "family support",
     photos: [
       {
@@ -135,16 +135,16 @@ const USE_CASES: UseCase[] = [
       },
     ],
     messages: [
-      { side: "out", text: "Send ₦ 300,000 to Amara for school fees", time: "08:31" },
-      { side: "in", text: "Sending ₦ 300,000 to Amara Okeke. Confirm?", time: "08:31" },
-      { side: "out", text: "confirm", time: "08:32" },
+      { side: "out", text: "send 180 usdc to amara", time: "08:31" },
+      { side: "in", text: "Send 180 USDC to Amara? Open your confirm link to authorize.", time: "08:31" },
+      { side: "out", text: "Confirmed with PIN ✓", time: "08:32" },
       {
         side: "in",
-        text: "Transfer complete.",
+        text: "Transfer complete on Stellar.",
         time: "08:32",
         receipt: {
           status: "Sent",
-          amount: "₦ 300,000",
+          amount: "180 USDC",
           detail: "to Amara Okeke",
         },
       },
@@ -153,7 +153,7 @@ const USE_CASES: UseCase[] = [
   {
     id: "small-business",
     label: "Small business Owners",
-    amount: "₦ 450,000",
+    amount: "250 USDC",
     sentLabel: "vendor paid",
     photos: [
       {
@@ -172,16 +172,16 @@ const USE_CASES: UseCase[] = [
       },
     ],
     messages: [
-      { side: "out", text: "Pay ₦ 450,000 to Ayo Supplies", time: "15:26" },
-      { side: "in", text: "Ayo Supplies is in your saved vendors. Send ₦ 450,000?", time: "15:26" },
-      { side: "out", text: "yes and save receipt", time: "15:27" },
+      { side: "out", text: "send 250 usdc to ayo", time: "15:26" },
+      { side: "in", text: "Ayo is in your saved contacts. Tap your secure link to confirm 250 USDC.", time: "15:26" },
+      { side: "out", text: "Confirmed with Face ID ✓", time: "15:27" },
       {
         side: "in",
-        text: "Vendor paid and receipt saved.",
+        text: "Vendor paid on Stellar with explorer receipt.",
         time: "15:27",
         receipt: {
-          status: "Paid",
-          amount: "₦ 450,000",
+          status: "Sent",
+          amount: "250 USDC",
           detail: "to Ayo Supplies",
         },
       },

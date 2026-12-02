@@ -26,12 +26,11 @@ export default function PrivacyPage() {
 
       <Section title="1. Overview">
         <p>
-          This Privacy Policy explains how{" "}
-          <Placeholder>[Legal Entity Name]</Placeholder> (&ldquo;Tella,&rdquo;
+          This Privacy Policy explains how {SITE.legalName} (&ldquo;Tella,&rdquo;
           &ldquo;tella,&rdquo; &ldquo;we,&rdquo; &ldquo;us&rdquo;) collects,
           uses, shares, and protects personal information when you use our
-          WhatsApp-based money interface and our website at{" "}
-          <Placeholder>[tella.app]</Placeholder> (the &ldquo;Service&rdquo;).
+          WhatsApp and Telegram payment interface and web confirmation pages
+          (the &ldquo;Service&rdquo;).
           It applies in addition to our{" "}
           <a href="/terms" className="legal-link">
             Terms of Service
@@ -69,8 +68,9 @@ export default function PrivacyPage() {
             week.&rdquo;
           </li>
           <li>
-            <strong>Payment details:</strong> bank-account details where you
-            cash out to NGN, and wallet addresses you send to or receive from.
+            <strong>Payment details:</strong> Stellar wallet addresses you send
+            to or receive from, saved beneficiary labels, and on-chain
+            transaction hashes.
           </li>
           <li>
             <strong>PIN / authentication:</strong> a PIN or other factor you
@@ -189,8 +189,8 @@ export default function PrivacyPage() {
                 authentication infrastructure.
               </li>
               <li>
-                <Placeholder>[KYC provider, analytics]</Placeholder>
-                .
+                <strong>Vercel</strong> — web hosting for confirmation and
+                account-security pages.
               </li>
             </ul>
           </li>
@@ -271,7 +271,7 @@ export default function PrivacyPage() {
         <p>
           To exercise these rights, message us in chat or email{" "}
           <a href={`mailto:${SITE.privacyEmail}`} className="legal-link">
-            <Placeholder>[privacy@yourdomain.com]</Placeholder>
+            {SITE.privacyEmail}
           </a>
           . For a deletion request specifically, see our{" "}
           <a href="/data-deletion" className="legal-link">
@@ -304,10 +304,9 @@ export default function PrivacyPage() {
           For privacy questions or to exercise your rights, contact our Data
           Protection Officer at{" "}
           <a href={`mailto:${SITE.privacyEmail}`} className="legal-link">
-            <Placeholder>[privacy@yourdomain.com]</Placeholder>
+            {SITE.privacyEmail}
           </a>
-          , or by post at{" "}
-          <Placeholder>[Registered office address]</Placeholder>.
+          .
         </p>
       </Section>
     </div>
@@ -326,13 +325,5 @@ function Section({
       <h2 className="font-display text-2xl text-ink-900">{title}</h2>
       <div className="mt-3 space-y-4 text-ink-700">{children}</div>
     </section>
-  );
-}
-
-function Placeholder({ children }: { children: React.ReactNode }) {
-  return (
-    <span className="rounded bg-accent-50 px-1.5 py-0.5 font-mono text-[0.8em] text-accent-700">
-      {children}
-    </span>
   );
 }
