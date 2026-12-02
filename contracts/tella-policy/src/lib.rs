@@ -10,19 +10,22 @@
 //! - Asymmetric panic freeze: a registered `guardian` (or the `owner`) can
 //!   freeze outbound transfers and block pending hold releases, while ONLY
 //!   `owner` can unfreeze or cancel holds.
+//! - Admin emergency circuit breaker (`pause` / `unpause`) with safe-exit
+//!   `cancel_hold` refunds preserved during pause, plus SEP-49 gated WASM
+//!   `upgrade`.
 //!
 //! 2026 Stellar smart-contract compliance notes:
 //! - Atomic `__constructor` (CAP-0058) — no front-runnable `initialize()`.
 //! - Structured `#[contractevent]` structs (CAP-0067).
 //! - 3-tier storage hygiene: `instance()` holds only global config (`Admin`,
-//!   `Token`, `NextHoldId`); per-user and per-hold state live in fine-grained
-//!   `persistent()` keys so parallel transactions do not contend.
+//!   `Token`, `NextHoldId`, `Paused`); per-user and per-hold state live in
+//!   fine-grained `persistent()` keys so parallel transactions do not contend.
 //! - Outer-layer `owner.require_auth()` precedes every nested `token.transfer`
 //!   call to prevent middleware auth-tree replay.
 //! - Timelocks rely on `env.ledger().timestamp()`, never on storage TTL expiry.
 
 use soroban_sdk::{
-    contract, contracterror, contractevent, contractimpl, contracttype, token, Address, Env,
+    contract, contracterror, contractevent, contractimpl, contracttype, token, Address, BytesN, Env,
 };
 
 const LEDGERS_PER_DAY: u32 = 17_280;
@@ -43,6 +46,8 @@ pub enum DataKey {
     Token,
     /// Monotonic hold identifier counter (instance storage).
     NextHoldId,
+    /// Emergency circuit-breaker pause flag (instance storage).
+    Paused,
     /// Per-owner spend policy (persistent storage).
     Policy(Address),
     /// Per-owner rolling 24h spend window (persistent storage).
@@ -117,6 +122,7 @@ pub enum Error {
     HoldNotActive = 9,
     HoldStillLocked = 10,
     Overflow = 11,
+    ContractPaused = 12,
 }
 
 #[contractevent]
@@ -187,6 +193,28 @@ pub struct HoldCancelled {
     pub amount: i128,
 }
 
+#[contractevent]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ContractPausedEvent {
+    #[topic]
+    pub admin: Address,
+}
+
+#[contractevent]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ContractUnpausedEvent {
+    #[topic]
+    pub admin: Address,
+}
+
+#[contractevent]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ContractUpgradedEvent {
+    #[topic]
+    pub admin: Address,
+    pub new_wasm_hash: BytesN<32>,
+}
+
 fn bump_instance(env: &Env) {
     env.storage()
         .instance()
@@ -214,11 +242,30 @@ fn default_policy() -> SpendPolicy {
     }
 }
 
+fn read_admin(env: &Env) -> Result<Address, Error> {
+    env.storage()
+        .instance()
+        .get(&DataKey::Admin)
+        .ok_or(Error::NotInitialized)
+}
+
 fn read_token(env: &Env) -> Result<Address, Error> {
     env.storage()
         .instance()
         .get(&DataKey::Token)
         .ok_or(Error::NotInitialized)
+}
+
+fn require_not_paused(env: &Env) -> Result<(), Error> {
+    let paused: bool = env
+        .storage()
+        .instance()
+        .get(&DataKey::Paused)
+        .unwrap_or(false);
+    if paused {
+        return Err(Error::ContractPaused);
+    }
+    Ok(())
 }
 
 #[contract]
@@ -231,7 +278,50 @@ impl TellaPolicyContract {
         env.storage().instance().set(&DataKey::Admin, &admin);
         env.storage().instance().set(&DataKey::Token, &token);
         env.storage().instance().set(&DataKey::NextHoldId, &1u64);
+        env.storage().instance().set(&DataKey::Paused, &false);
         bump_instance(&env);
+    }
+
+    /// Emergency circuit breaker — halts `send_or_hold` and `release_hold`.
+    /// Storage-loaded admin auth required; `cancel_hold` remains enabled for safe exit.
+    pub fn pause(env: Env) -> Result<(), Error> {
+        let admin = read_admin(&env)?;
+        admin.require_auth();
+
+        env.storage().instance().set(&DataKey::Paused, &true);
+        bump_instance(&env);
+
+        ContractPausedEvent { admin }.publish(&env);
+        Ok(())
+    }
+
+    /// Resumes normal contract operation. Strictly admin-authorized.
+    pub fn unpause(env: Env) -> Result<(), Error> {
+        let admin = read_admin(&env)?;
+        admin.require_auth();
+
+        env.storage().instance().set(&DataKey::Paused, &false);
+        bump_instance(&env);
+
+        ContractUnpausedEvent { admin }.publish(&env);
+        Ok(())
+    }
+
+    /// Gated contract WASM upgrade (SEP-49 pattern). Strictly admin-authorized.
+    pub fn upgrade(env: Env, new_wasm_hash: BytesN<32>) -> Result<(), Error> {
+        let admin = read_admin(&env)?;
+        admin.require_auth();
+
+        bump_instance(&env);
+        env.deployer()
+            .update_current_contract_wasm(new_wasm_hash.clone());
+
+        ContractUpgradedEvent {
+            admin,
+            new_wasm_hash,
+        }
+        .publish(&env);
+        Ok(())
     }
 
     /// Configures per-owner spend caps, large-send hold threshold, and optional freeze guardian.
@@ -325,6 +415,7 @@ impl TellaPolicyContract {
     ) -> Result<SendResult, Error> {
         // Outer-layer auth is mandatory before consuming `owner`'s authority in `token.transfer`.
         owner.require_auth();
+        require_not_paused(&env)?;
 
         if amount <= 0 {
             return Err(Error::InvalidAmount);
@@ -414,8 +505,10 @@ impl TellaPolicyContract {
     }
 
     /// Permissionlessly releases an escrowed hold once `release_at` has elapsed,
-    /// unless the owner's account is currently frozen.
+    /// unless the contract is paused or the owner's account is currently frozen.
     pub fn release_hold(env: Env, hold_id: u64) -> Result<(), Error> {
+        require_not_paused(&env)?;
+
         let hold_key = DataKey::Hold(hold_id);
         let mut hold: HeldTransfer = env
             .storage()
@@ -455,8 +548,8 @@ impl TellaPolicyContract {
     }
 
     /// Cancels an active escrowed hold and refunds the USDC back to `owner`.
-    /// Intentionally permitted even while frozen so an owner who pulled the
-    /// panic switch can reclaim queued funds immediately.
+    /// Intentionally permitted even while frozen or paused so owners can always
+    /// reclaim escrowed funds safely.
     pub fn cancel_hold(env: Env, owner: Address, hold_id: u64) -> Result<(), Error> {
         owner.require_auth();
 
@@ -495,14 +588,18 @@ impl TellaPolicyContract {
     }
 
     pub fn get_admin(env: Env) -> Result<Address, Error> {
-        env.storage()
-            .instance()
-            .get(&DataKey::Admin)
-            .ok_or(Error::NotInitialized)
+        read_admin(&env)
     }
 
     pub fn get_token(env: Env) -> Result<Address, Error> {
         read_token(&env)
+    }
+
+    pub fn is_paused(env: Env) -> bool {
+        env.storage()
+            .instance()
+            .get(&DataKey::Paused)
+            .unwrap_or(false)
     }
 
     pub fn get_policy(env: Env, owner: Address) -> SpendPolicy {

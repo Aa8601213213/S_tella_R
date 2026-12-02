@@ -2,10 +2,18 @@ import Link from "next/link";
 import Image from "next/image";
 import { BrandMark } from "@/components/ui/brand-mark";
 import { SITE } from "@/lib/data/site";
+import testnetManifest from "@/.deployments/testnet.json";
+import mainnetManifest from "@/.deployments/mainnet.json";
 import whatsappIcon from "@/public/icons/whatsapp.svg";
 import telegramIcon from "@/public/icons/telegram.svg";
 
 export function Footer() {
+  const activeManifest = SITE.isMainnet ? mainnetManifest : testnetManifest;
+  const contractId = activeManifest.contractId?.trim() || null;
+  const explorerContractUrl = contractId
+    ? `https://stellar.expert/explorer/${SITE.isMainnet ? "public" : "testnet"}/contract/${contractId}`
+    : null;
+
   return (
     <footer className="bg-ink-900 py-16 text-surface-50">
       <div className="mx-auto flex max-w-[1400px] flex-col gap-12 px-6 lg:flex-row lg:items-end lg:justify-between">
@@ -92,11 +100,33 @@ export function Footer() {
       </div>
 
       <div className="mt-12 border-t border-surface-50/10">
-        <div className="mx-auto flex max-w-[1400px] items-center justify-between px-6 pt-8 text-sm text-surface-50/40">
+        <div className="mx-auto flex max-w-[1400px] flex-col gap-3 px-6 pt-8 text-sm text-surface-50/40 sm:flex-row sm:items-center sm:justify-between">
           <span>
             © {new Date().getFullYear()} {SITE.legalName}. All rights reserved.
           </span>
-          <span className="font-mono">v0.2</span>
+          <div className="flex flex-wrap items-center gap-4 font-mono text-xs">
+            <span>
+              {SITE.isMainnet ? "Stellar Mainnet" : "Stellar Testnet MVP"}
+            </span>
+            {explorerContractUrl && contractId && (
+              <a
+                href={explorerContractUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-surface-50/70 underline decoration-surface-50/30 underline-offset-4 transition-colors hover:text-surface-50"
+              >
+                tella-policy: {contractId.slice(0, 6)}…{contractId.slice(-4)}
+              </a>
+            )}
+            <a
+              href={SITE.repoUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-surface-50/60 transition-colors hover:text-surface-50"
+            >
+              GitHub
+            </a>
+          </div>
         </div>
       </div>
     </footer>

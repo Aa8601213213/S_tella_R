@@ -287,3 +287,58 @@ fn rejects_invalid_amounts_and_policies() {
         Err(Ok(Error::InvalidPolicy))
     );
 }
+
+#[test]
+fn admin_pause_blocks_sends_and_releases_while_preserving_safe_exit_cancel() {
+    let (env, admin, owner, recipient, _, _, token_id, contract_id) = setup_env();
+    let client = TellaPolicyContractClient::new(&env, &contract_id);
+    let token = TokenClient::new(&env, &token_id);
+
+    client.set_policy(&owner, &0, &0, &100_000_000, &86_400, &None);
+    let before = token.balance(&owner);
+    assert_eq!(
+        client.send_or_hold(&owner, &recipient, &200_000_000),
+        SendResult::Held(1)
+    );
+
+    // Admin pauses contract and verifies exact storage-loaded admin auth
+    client.pause();
+    assert_eq!(
+        env.auths(),
+        std::vec![(
+            admin.clone(),
+            AuthorizedInvocation {
+                function: AuthorizedFunction::Contract((
+                    contract_id.clone(),
+                    Symbol::new(&env, "pause"),
+                    ().into_val(&env),
+                )),
+                sub_invocations: std::vec![],
+            },
+        )]
+    );
+    assert!(client.is_paused());
+
+    // Sends and releases are halted while paused
+    assert_eq!(
+        client.try_send_or_hold(&owner, &recipient, &10_000_000),
+        Err(Ok(Error::ContractPaused))
+    );
+    env.ledger().set_timestamp(1_700_000_000 + 86_401);
+    assert_eq!(
+        client.try_release_hold(&1),
+        Err(Ok(Error::ContractPaused))
+    );
+
+    // Safe exit: owner can still cancel their escrowed hold while paused
+    client.cancel_hold(&owner, &1);
+    assert_eq!(token.balance(&owner), before);
+
+    // Unpause restores normal transfers
+    client.unpause();
+    assert!(!client.is_paused());
+    assert_eq!(
+        client.send_or_hold(&owner, &recipient, &10_000_000),
+        SendResult::Executed
+    );
+}

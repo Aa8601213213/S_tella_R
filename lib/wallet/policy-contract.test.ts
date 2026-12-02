@@ -45,9 +45,17 @@ const CHECKS: Check[] = [
   ["rejects negative amounts", () => throws(() => usdcToStroops("-5"))],
   ["rejects non-numeric strings", () => throws(() => usdcToStroops("abc"))],
   [
-    "returns null when manifest contractId is empty and override is unset",
+    "resolves deployed testnet contract ID from .deployments/testnet.json when override is unset",
     () =>
       withEnv({ STELLAR_NETWORK: "TESTNET", STELLAR_POLICY_CONTRACT_ID: undefined }, () =>
+        getPolicyContractId() ===
+        "CCLQQY5T4EL4X63EBIYVU72Q4XW2WDNZGCVIUQW6PKPSNHDMU6YLGW4L",
+      ),
+  ],
+  [
+    "returns null on PUBLIC mainnet while mainnet.json contractId is pending_deploy",
+    () =>
+      withEnv({ STELLAR_NETWORK: "PUBLIC", STELLAR_POLICY_CONTRACT_ID: undefined }, () =>
         getPolicyContractId() === null,
       ),
   ],

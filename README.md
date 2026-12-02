@@ -8,7 +8,8 @@
 **A conversational Stellar USDC wallet inside WhatsApp and Telegram — backed by PIN/WebAuthn confirmation, a Protocol 27 Stellar Smart Contract spend-policy & timelock escrow (`contracts/tella-policy`), and zero-login panic freeze.**
 
 > **Deployment status — read honestly before testing:**
-> This repository is currently a **Stellar Testnet MVP**. Do **not** confuse it with `tella.cash`, which currently serves the separate Circle/Arc repository (`tella-cash/tella-cash`). Stellar deployment state is tracked transparently in [`.deployments/testnet.json`](.deployments/testnet.json) and [`.deployments/mainnet.json`](.deployments/mainnet.json).
+> - **Smart Contract (`tella-policy`):** **LIVE on Stellar Testnet** at [`CCLQQY5T4EL4X63EBIYVU72Q4XW2WDNZGCVIUQW6PKPSNHDMU6YLGW4L`](https://stellar.expert/explorer/testnet/contract/CCLQQY5T4EL4X63EBIYVU72Q4XW2WDNZGCVIUQW6PKPSNHDMU6YLGW4L) ([deploy tx](https://stellar.expert/explorer/testnet/tx/4557f92769c43ff174e2e070e78fb77bd74c0bf403046c59a5e43cca337a5756) · [live `set_policy` tx](https://stellar.expert/explorer/testnet/tx/05e2e53b46315bcbc38651ea03758bb6a3b5751933af38b6747f7abc136ef709)), tracked in [`.deployments/testnet.json`](.deployments/testnet.json). Mainnet is `pending_deploy` in [`.deployments/mainnet.json`](.deployments/mainnet.json).
+> - **Web App:** Do **not** confuse this repo with `tella.cash`, which currently serves the separate Circle/Arc repository (`tella-cash/tella-cash`). Deploy this repo to its own dedicated Stellar domain (e.g. `stellar.tella.cash`).
 
 ---
 

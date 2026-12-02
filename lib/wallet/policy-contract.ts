@@ -37,9 +37,12 @@ export interface DeploymentManifest {
   contractName: string;
   contractId: string;
   usdcSacId: string;
+  wasmHash?: string | null;
+  admin?: string | null;
   status: "pending_deploy" | "deployed";
   deployedAt: string | null;
   deployTxHash: string | null;
+  smokeTxHash?: string | null;
 }
 
 export interface OnChainPolicy {

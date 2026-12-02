@@ -5,6 +5,10 @@ import {
   markPendingSendOutcome,
 } from "@/lib/pending_sends/repository";
 import { buildSignedPayment, submitSignedPayment } from "@/lib/wallet/stellar";
+import {
+  getPolicyContractId,
+  invokePolicySendOrHold,
+} from "@/lib/wallet/policy-contract";
 import { TransactionFailedError } from "@stellar/stellar-sdk";
 import { gateSpend } from "@/lib/users/wallet-gate";
 import { checkSendLimits, formatLimitFailure, type LimitFailure } from "./limits";
@@ -298,6 +302,26 @@ export async function performTransfer({
   payload: SendPayload;
 }): Promise<TransferOutcome> {
   try {
+    // When STELLAR_USE_POLICY_CONTRACT=true and a deployed tella-policy
+    // contract ID is present in env or .deployments/<network>.json, route
+    // execution through the on-chain Soroban spend-policy & timelock contract.
+    if (
+      process.env.STELLAR_USE_POLICY_CONTRACT === "true" &&
+      getPolicyContractId()
+    ) {
+      const result = await invokePolicySendOrHold({
+        ownerAddress: fromAddress,
+        secretCiphertext,
+        toAddress: payload.recipientAddress,
+        amountUsdc: payload.amount,
+      });
+      await completeStellarSend(transactionRowId, {
+        txHash: result.txHash,
+        operationId: result.txHash,
+      });
+      return { ok: true, transactionId: result.txHash };
+    }
+
     const xdr = await buildSignedPayment({
       fromAddress,
       secretCiphertext,
