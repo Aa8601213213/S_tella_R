@@ -17,7 +17,7 @@
 export {};
 
 import { Horizon } from "@stellar/stellar-sdk";
-import { horizonUrl } from "@/lib/wallet/network";
+import { horizonUrl, usdcAsset } from "@/lib/wallet/network";
 import type { IncomingPayment } from "@/lib/wallet/stellar-stream";
 
 const APP_BASE_URL = requireEnv("APP_BASE_URL");
@@ -69,9 +69,14 @@ async function forwardPayment(payment: IncomingPayment): Promise<void> {
 
 async function main() {
   const server = new Horizon.Server(horizonUrl());
+  const configuredUsdc = usdcAsset();
   const cursor = await fetchStartingCursor();
 
-  console.log("[stellar-stream-worker] starting", { cursor, horizon: horizonUrl() });
+  console.log("[stellar-stream-worker] starting", {
+    cursor,
+    horizon: horizonUrl(),
+    asset: `${configuredUsdc.code}:${configuredUsdc.issuer.slice(0, 6)}…`,
+  });
 
   server
     .payments()
@@ -81,6 +86,17 @@ async function main() {
         if (!("type" in record) || record.type !== "payment") {
           // create_account, path_payment, account_merge, etc. — this app
           // only ever sends and expects classic Payment operations.
+          return;
+        }
+
+        // Pre-filter on the configured (code, issuer) pair before making an
+        // HTTP hop into Vercel so unrelated XLM and third-party asset traffic
+        // does not flood /api/internal/stellar-payment.
+        if (
+          record.asset_type === "native" ||
+          record.asset_code !== configuredUsdc.code ||
+          record.asset_issuer !== configuredUsdc.issuer
+        ) {
           return;
         }
 

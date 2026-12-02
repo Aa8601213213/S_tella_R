@@ -1,0 +1,111 @@
+import type { DecodedIntent, SendamIntent } from "./client";
+import { isStellarAddress, normalizePhone } from "@/lib/utils/phone";
+
+/**
+ * Deterministic local fallback decoder used ONLY when `SENDAM_AI_BASE_URL` is
+ * unset (local development, open-source contributors, CI/smoke testing).
+ *
+ * Why this exists: `sendam-ai` is a separate private service. Without a
+ * deterministic fallback, anyone cloning this repo to contribute or review
+ * cannot exercise natural-language bot replies locally.
+ *
+ * Safety rule (matching lib/agent/fast-path.ts):
+ * - Liberal on read/help/info intents (false positive = harmless reply).
+ * - Strict on SEND: only parses explicit `<verb> <amount> [usdc] to <recipient>`
+ *   when recipient is a valid Stellar StrKey, phone number, or single-word
+ *   saved contact label. Ambiguous prose returns UNKNOWN so nothing moves.
+ */
+
+const READ_PATTERNS: Array<[RegExp, SendamIntent]> = [
+  [/\b(balance|how much do i have|funds|wallet total)\b/i, "BALANCE"],
+  [/\b(address|wallet id|public key|receive|deposit)\b/i, "ADDRESS"],
+  [/\b(history|transactions|recent sends|activity|receipts)\b/i, "HISTORY"],
+  [/\b(contacts|beneficiaries|saved people|saved recipients)\b/i, "LIST_CONTACTS"],
+  [/\b(faucet|testnet usdc|test usdc|free usdc|top up testnet)\b/i, "FAUCET"],
+  [/\b(fee|fees|cost|charge|charges|gas)\b/i, "FEES"],
+  [/\b(security|safe|custody|passkey|panic|protect)\b/i, "SECURITY"],
+  [/\b(how does (this|it|tella) work|how it works)\b/i, "HOW_IT_WORKS"],
+  [/\b(what is tella|about tella|who are you)\b/i, "ABOUT"],
+  [/\b(create wallet|new wallet|setup wallet|set up wallet)\b/i, "CREATE_WALLET"],
+  [/\b(help|menu|commands|what can you do)\b/i, "HELP"],
+  [/^(yes|yep|yeah|sure|ok|okay|confirm|proceed)$/i, "AFFIRM"],
+  [/^(cancel|stop|abort|nevermind|never mind|no)$/i, "CANCEL"],
+  [/^(hi|hello|hey|yo|gm|good morning|good afternoon|good evening)\b/i, "GREETING"],
+  [/^(thanks|thank you|thx|cheers|appreciate it)\b/i, "THANKS"],
+  [/^(bye|goodbye|see ya|see you|later)\b/i, "GOODBYE"],
+];
+
+const LOCAL_SEND_PATTERN =
+  /^(?:please\s+)?(?:send|pay|transfer)\s+\$?(\d+(?:\.\d{1,6})?)\s*(?:usdc|usd|dollars?)?\s+to\s+(.+?)\s*$/i;
+
+const PARTIAL_SEND_PATTERN =
+  /^(?:please\s+)?(?:send|pay|transfer)(?:\s+\$?(\d+(?:\.\d{1,6})?))?(?:\s*(?:usdc|usd|dollars?))?(?:\s+to\s+(.+?))?\s*$/i;
+
+const SINGLE_WORD_LABEL = /^[a-z][a-z'’-]{0,31}$/i;
+
+function makeIntent(
+  intent: SendamIntent,
+  extra: Partial<DecodedIntent> = {},
+): DecodedIntent {
+  return {
+    intent,
+    amount: null,
+    asset: null,
+    recipient: null,
+    confidence: 1,
+    ...extra,
+  };
+}
+
+export function localDecodeFallback(text: string): DecodedIntent {
+  const trimmed = text.trim();
+  if (!trimmed) return makeIntent("UNKNOWN", { confidence: 0 });
+
+  const fullSend = LOCAL_SEND_PATTERN.exec(trimmed);
+  if (fullSend) {
+    const [, rawAmount, rawRecipient] = fullSend;
+    const amount = Number(rawAmount);
+    const recipient = rawRecipient.trim();
+    if (
+      Number.isFinite(amount) &&
+      amount > 0 &&
+      (isStellarAddress(recipient) ||
+        Boolean(normalizePhone(recipient)) ||
+        SINGLE_WORD_LABEL.test(recipient))
+    ) {
+      return makeIntent("SEND", {
+        amount: rawAmount,
+        asset: "USDC",
+        recipient,
+        confidence: 0.95,
+      });
+    }
+  }
+
+  for (const [pattern, intent] of READ_PATTERNS) {
+    if (pattern.test(trimmed)) {
+      return makeIntent(intent, { confidence: 0.9 });
+    }
+  }
+
+  const partial = PARTIAL_SEND_PATTERN.exec(trimmed);
+  if (partial) {
+    const [, rawAmount, rawRecipient] = partial;
+    const recipient = rawRecipient?.trim() || null;
+    const safeRecipient =
+      recipient &&
+      (isStellarAddress(recipient) ||
+        Boolean(normalizePhone(recipient)) ||
+        SINGLE_WORD_LABEL.test(recipient))
+        ? recipient
+        : null;
+    return makeIntent("SEND", {
+      amount: rawAmount ?? null,
+      asset: rawAmount ? "USDC" : null,
+      recipient: safeRecipient,
+      confidence: 0.9,
+    });
+  }
+
+  return makeIntent("UNKNOWN", { confidence: 0 });
+}

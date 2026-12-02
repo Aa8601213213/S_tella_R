@@ -1,10 +1,11 @@
 import { createHmac } from "node:crypto";
+import { localDecodeFallback } from "./local-fallback";
 
-// HTTP client for sendam-ai — a separate, already-deployed service that
-// turns free-form chat text into a structured, closed-world intent. This
-// service never knows which chain tella runs on; it only ever proposes
-// structure and phrasing. See its docs/INTEGRATION.md for the full
-// contract this client implements.
+// HTTP client for sendam-ai — an optional external service that turns
+// free-form chat text into a structured, closed-world intent. When
+// SENDAM_AI_BASE_URL is unset (local contributor setups), decode() falls back
+// cleanly to the deterministic local decoder so contributors can run the full
+// Stellar chat loop without private external credentials.
 const BASE_URL = process.env.SENDAM_AI_BASE_URL;
 const SIGNING_SECRET = process.env.SENDAM_AI_SIGNING_SECRET;
 
@@ -248,11 +249,20 @@ async function post<T>(path: string, body: unknown): Promise<T> {
   throw new SendamUnavailableError();
 }
 
-/** Classifies one message. Throws on any failure — the caller decides the
- *  fallback (e.g. the generic "didn't understand" reply), same as any other
- *  external call in this codebase (see lib/meta/client.ts). */
-export function decode(text: string, opts?: { userId?: string }): Promise<DecodedIntent> {
-  return post<DecodedIntent>("/decode", { text, ...(opts?.userId ? { userId: opts.userId } : {}) });
+/** Classifies one message. Uses the local deterministic fallback when
+ *  SENDAM_AI_BASE_URL is not configured; otherwise posts to sendam-ai and
+ *  throws on failure so the caller can distinguish outages from UNKNOWN. */
+export async function decode(
+  text: string,
+  opts?: { userId?: string },
+): Promise<DecodedIntent> {
+  if (!process.env.SENDAM_AI_BASE_URL) {
+    return localDecodeFallback(text);
+  }
+  return post<DecodedIntent>("/decode", {
+    text,
+    ...(opts?.userId ? { userId: opts.userId } : {}),
+  });
 }
 
 /** Continues a stateless multi-turn flow — interprets `text` in light of
