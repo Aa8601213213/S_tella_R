@@ -46,6 +46,14 @@ const nextConfig: NextConfig = {
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
+  async rewrites() {
+    return [
+      {
+        source: "/.well-known/stellar.toml",
+        destination: "/api/stellar-toml",
+      },
+    ];
+  },
 };
 
 export default nextConfig;
