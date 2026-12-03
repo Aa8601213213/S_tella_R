@@ -1,0 +1,10 @@
+target
+contracts
+Cargo.toml
+Cargo.lock
+.git
+.github
+node_modules
+.next
+scripts
+docs
