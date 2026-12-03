@@ -147,6 +147,8 @@ Copy `.env.example` to `.env`. Required Stellar variables:
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Setup, code standards, Conventional Commits, PR verification checklist. |
 | [migrations/README.md](migrations/README.md) | All 28 Postgres schema migrations in order with safety rationale. |
 | [docs/DRIPS_BACKLOG_SEED.md](docs/DRIPS_BACKLOG_SEED.md) | Scoped contributor backlog across Trivial (100), Medium (150), and High (200) tiers. |
+| [docs/MAINNET_DEPLOYMENT_MANIFEST.md](docs/MAINNET_DEPLOYMENT_MANIFEST.md) | Complete Stellar Mainnet deployment checklist, preflight gates, and cutover manifest. |
+| [docs/SCF_BUILD_PROPOSAL.md](docs/SCF_BUILD_PROPOSAL.md) | Stellar Community Fund (SCF) Build Award proposal, 4-month milestone budget, and on-chain KPIs. |
 
 ---
 
