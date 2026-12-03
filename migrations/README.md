@@ -525,3 +525,7 @@ STELLAR_STREAM_WORKER_SECRET=          # bearer token shared with workers/stella
 removed once the migration is deployed.
 
 See `.env.example` for the full list.
+
+### `0029_onchain_policy_hold_id.sql`
+
+Adds nullable `onchain_hold_id bigint` (plus a partial index) to `tella_held_send` so queued 24-hour sends created via `TellaPolicyContract.send_or_hold` can be reconciled with `/api/cron/release-holds` and panic-freeze cancellations on-chain.
