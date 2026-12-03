@@ -41,6 +41,9 @@ jobs:
       - name: Unit tests
         run: pnpm test
 
+      - name: Verify deployment manifests
+        run: npx tsx scripts/verify-deployments.ts
+
       - name: Production build
         run: pnpm build
 

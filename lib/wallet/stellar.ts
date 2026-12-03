@@ -1,4 +1,5 @@
 import {
+  Account,
   Asset,
   BASE_FEE,
   Horizon,
@@ -162,24 +163,110 @@ export function generateWallet(): ProvisionedWallet {
 }
 
 /**
- * Funds a testnet account with XLM via Friendbot, unless it's already
- * funded — Friendbot funding an already-funded account is not something to
- * rely on being harmless, so an existing account is checked for first. This
- * is what makes calling it a second time (a resumed provisioning attempt)
- * safe.
+ * Builds and dual-signs an atomic Stellar sponsored-reserves transaction that
+ * creates a 0-XLM user account AND establishes its USDC trustline in one
+ * ledger operation, paid entirely by the deployment's sponsor account.
+ *
+ * Split into a pure builder so unit tests verify the exact 4-operation
+ * envelope and dual signatures without hitting mainnet.
  */
-export async function fundTestnetAccountIfNeeded(address: string): Promise<void> {
-  if (isMainnet()) {
+export function buildSponsoredAccountCreationXdr({
+  sponsorAccount,
+  sponsorKeypair,
+  userKeypair,
+  asset,
+  passphrase = networkPassphrase(),
+}: {
+  sponsorAccount: Account | Horizon.AccountResponse;
+  sponsorKeypair: Keypair;
+  userKeypair: Keypair;
+  asset: { code: string; issuer: string };
+  passphrase?: string;
+}): string {
+  const userPublicKey = userKeypair.publicKey();
+  const tx = new TransactionBuilder(sponsorAccount, {
+    fee: String(Number(BASE_FEE) * 4),
+    networkPassphrase: passphrase,
+  })
+    .addOperation(
+      Operation.beginSponsoringFutureReserves({
+        sponsoredId: userPublicKey,
+      }),
+    )
+    .addOperation(
+      Operation.createAccount({
+        destination: userPublicKey,
+        startingBalance: "0",
+      }),
+    )
+    .addOperation(
+      Operation.changeTrust({
+        asset: new Asset(asset.code, asset.issuer),
+        source: userPublicKey,
+      }),
+    )
+    .addOperation(
+      Operation.endSponsoringFutureReserves({
+        source: userPublicKey,
+      }),
+    )
+    .setTimeout(60)
+    .build();
+
+  tx.sign(sponsorKeypair, userKeypair);
+  return tx.toXDR();
+}
+
+function loadSponsorKeypair(): Keypair {
+  const secret = process.env.STELLAR_SPONSOR_SECRET_KEY?.trim();
+  if (!secret) {
     throw new Error(
-      "Mainnet Stellar account funding (sponsored reserves) is not implemented yet",
+      "Missing STELLAR_SPONSOR_SECRET_KEY environment variable required for Mainnet sponsored reserves",
     );
   }
+  return Keypair.fromSecret(secret);
+}
+
+/**
+ * Funds a new Stellar account if it does not yet exist on the ledger:
+ * - On TESTNET: funds with XLM via Friendbot.
+ * - On PUBLIC (Mainnet): executes an atomic sponsored-reserves transaction
+ *   (`beginSponsoringFutureReserves` -> `createAccount(0)` -> `changeTrust(USDC)`
+ *   -> `endSponsoringFutureReserves`) funded by `STELLAR_SPONSOR_SECRET_KEY`.
+ */
+export async function fundTestnetAccountIfNeeded(
+  address: string,
+  secretCiphertext?: string,
+): Promise<void> {
+  const server = getServer();
 
   try {
-    await getServer().loadAccount(address);
+    await server.loadAccount(address);
     return;
   } catch {
     // Not found on the ledger yet — fall through to fund it.
+  }
+
+  if (isMainnet()) {
+    if (!secretCiphertext) {
+      throw new Error(
+        "Mainnet sponsored-reserves provisioning requires the user's encrypted secret to co-sign changeTrust and endSponsoringFutureReserves",
+      );
+    }
+    const sponsorKeypair = loadSponsorKeypair();
+    const sponsorAccount = await server.loadAccount(sponsorKeypair.publicKey());
+    const userSecret = decryptSecretKey(secretCiphertext);
+    const userKeypair = Keypair.fromSecret(userSecret);
+
+    const xdr = buildSponsoredAccountCreationXdr({
+      sponsorAccount,
+      sponsorKeypair,
+      userKeypair,
+      asset: usdcAsset(),
+    });
+    const tx = TransactionBuilder.fromXDR(xdr, networkPassphrase());
+    await server.submitTransaction(tx);
+    return;
   }
 
   const res = await fetch(

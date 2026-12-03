@@ -4,6 +4,12 @@ import { revokeAllSecurityTokens } from "@/lib/security/reset-tokens";
 import { cancelAllHeldSends } from "@/lib/held_sends/repository";
 import { deletePending, getActivePending } from "@/lib/pending_actions/repository";
 import { raiseAlert } from "@/lib/observability/alerts";
+import { findUserById } from "@/lib/users/repository";
+import {
+  invokePolicyFreeze,
+  invokePolicyUnfreeze,
+  isPolicyContractExecutionEnabled,
+} from "@/lib/wallet/policy-contract";
 
 /**
  * Freezing and unfreezing an account.
@@ -63,8 +69,8 @@ export async function freezeAccount({
   const cancelledSends = await cancelUnclaimedSends(userId);
 
   // Claimed rows are deliberately left alone. Those transfers are already
-  // at Circle and cannot be recalled by anything we do here; deleting the
-  // row would only destroy the record of a transfer whose outcome may still
+  // submitted to Stellar and cannot be recalled by anything we do here; deleting
+  // the row would only destroy the record of a transfer whose outcome may still
   // be unknown (migrations/0008).
 
   // Queued transfers. This is the least obvious thing a freeze has to stop
@@ -124,6 +130,34 @@ export async function freezeAccount({
     if (pendingFlow) await deletePending(pendingFlow.id);
   } catch (err) {
     console.error("[freeze] clearing pending flow failed", { userId, err });
+  }
+
+  // Best-effort on-chain freeze mirror when TellaPolicyContract is enabled.
+  // Off-chain Postgres freeze is already committed and never rolled back if
+  // Stellar RPC is temporarily degraded; failures raise a loud operator alert.
+  if (isPolicyContractExecutionEnabled()) {
+    try {
+      const user = await findUserById(userId);
+      if (user?.wallet_address && user.stellar_secret_ciphertext) {
+        const res = await invokePolicyFreeze({
+          ownerAddress: user.wallet_address,
+          callerAddress: user.wallet_address,
+          callerSecretCiphertext: user.stellar_secret_ciphertext,
+        });
+        console.log("[freeze] mirrored freeze on-chain", {
+          userId,
+          txHash: res.txHash,
+        });
+      }
+    } catch (err) {
+      console.error("[freeze] on-chain freeze mirror failed", { userId, err });
+      raiseAlert({
+        kind: "account_frozen",
+        message: "Account frozen in Postgres, but on-chain tella-policy freeze failed. Reconcile manually.",
+        context: { source, userId },
+        force: true,
+      });
+    }
   }
 
   if (changed) {
@@ -201,6 +235,30 @@ export async function unfreezeAccount({
   if (error) throw new Error(`unfreezeAccount failed: ${error.message}`);
 
   const changed = (data ?? []).length > 0;
+  if (changed && isPolicyContractExecutionEnabled()) {
+    try {
+      const user = await findUserById(userId);
+      if (user?.wallet_address && user.stellar_secret_ciphertext) {
+        const res = await invokePolicyUnfreeze({
+          ownerAddress: user.wallet_address,
+          secretCiphertext: user.stellar_secret_ciphertext,
+        });
+        console.log("[freeze] mirrored unfreeze on-chain", {
+          userId,
+          txHash: res.txHash,
+        });
+      }
+    } catch (err) {
+      console.error("[freeze] on-chain unfreeze mirror failed", { userId, err });
+      raiseAlert({
+        kind: "account_unfrozen",
+        message: "Account unfrozen in Postgres, but on-chain tella-policy unfreeze failed. Reconcile manually.",
+        context: { source, userId },
+        force: true,
+      });
+    }
+  }
+
   if (changed) {
     raiseAlert({
       kind: "account_unfrozen",

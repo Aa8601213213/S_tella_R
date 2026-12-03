@@ -342,3 +342,84 @@ fn admin_pause_blocks_sends_and_releases_while_preserving_safe_exit_cancel() {
         SendResult::Executed
     );
 }
+
+mod prop_invariants {
+    use super::*;
+    use proptest::prelude::*;
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(32))]
+
+        #[test]
+        fn prop_conservation_of_usdc_across_send_hold_release_and_cancel(
+            threshold in 10_000_000i128..=500_000_000i128,
+            amount in 1i128..=1_000_000_000i128,
+            should_cancel in any::<bool>(),
+        ) {
+            let (env, _, owner, recipient, _, _, token_id, contract_id) = setup_env();
+            let client = TellaPolicyContractClient::new(&env, &contract_id);
+            let token = TokenClient::new(&env, &token_id);
+
+            let initial_total = token.balance(&owner) + token.balance(&recipient) + token.balance(&contract_id);
+            client.set_policy(&owner, &0, &0, &threshold, &86_400, &None);
+
+            match client.send_or_hold(&owner, &recipient, &amount) {
+                SendResult::Executed => {
+                    prop_assert!(amount < threshold);
+                    prop_assert_eq!(token.balance(&recipient), amount);
+                }
+                SendResult::Held(hold_id) => {
+                    prop_assert!(amount >= threshold);
+                    prop_assert_eq!(token.balance(&contract_id), amount);
+                    if should_cancel {
+                        client.cancel_hold(&owner, &hold_id);
+                        prop_assert_eq!(token.balance(&recipient), 0);
+                    } else {
+                        env.ledger().set_timestamp(1_700_000_000 + 86_400);
+                        client.release_hold(&hold_id);
+                        prop_assert_eq!(token.balance(&recipient), amount);
+                    }
+                }
+            }
+
+            let final_total = token.balance(&owner) + token.balance(&recipient) + token.balance(&contract_id);
+            prop_assert_eq!(final_total, initial_total);
+            prop_assert_eq!(token.balance(&contract_id), 0);
+        }
+
+        #[test]
+        fn prop_daily_cap_never_exceeded_within_window(
+            daily_cap in 100_000_000i128..=1_000_000_000i128,
+            first in 1i128..=500_000_000i128,
+            second in 1i128..=600_000_000i128,
+        ) {
+            let (env, _, owner, recipient, _, _, token_id, contract_id) = setup_env();
+            let client = TellaPolicyContractClient::new(&env, &contract_id);
+            let token = TokenClient::new(&env, &token_id);
+
+            client.set_policy(&owner, &0, &daily_cap, &0, &86_400, &None);
+
+            let _ = client.try_send_or_hold(&owner, &recipient, &first);
+            let _ = client.try_send_or_hold(&owner, &recipient, &second);
+
+            prop_assert!(token.balance(&recipient) <= daily_cap);
+            prop_assert!(client.get_daily_spend(&owner).spent <= daily_cap);
+        }
+
+        #[test]
+        fn prop_frozen_account_never_transfers_out(
+            amount in 1i128..=500_000_000i128,
+        ) {
+            let (env, _, owner, recipient, guardian, _, token_id, contract_id) = setup_env();
+            let client = TellaPolicyContractClient::new(&env, &contract_id);
+            let token = TokenClient::new(&env, &token_id);
+
+            client.set_policy(&owner, &0, &0, &0, &86_400, &Some(guardian.clone()));
+            client.freeze(&owner, &guardian);
+
+            let res = client.try_send_or_hold(&owner, &recipient, &amount);
+            prop_assert_eq!(res, Err(Ok(Error::AccountFrozen)));
+            prop_assert_eq!(token.balance(&recipient), 0);
+        }
+    }
+}

@@ -1,28 +1,28 @@
 // workers/stellar-stream-worker.ts
 //
-// The always-on process Vercel's Functions can't be: it holds one long-lived
-// Horizon SSE connection and forwards every incoming USDC-shaped payment to
-// the Next.js app's internal API route for crediting. See the migration
-// plan's note on why this can't live inside a Vercel Function — execution
-// duration is capped (300s), and an indefinite SSE connection needs a
-// runtime that doesn't recycle instances out from under it.
+// Standalone always-on payment listener (Fly.io / Railway / Render).
+// Supports two modes:
+//   1. `STELLAR_EVENT_SOURCE=rpc` (recommended for Mainnet / Soroban):
+//      Polls Stellar RPC `getEvents` scoped strictly to `TellaPolicyContract`
+//      (`SendExecuted` & `HoldReleased` events), avoiding Horizon's global feed.
+//   2. Default (`horizon`):
+//      Holds a Horizon SSE `/payments` stream pre-filtered to the configured
+//      USDC (code, issuer) pair before forwarding to `/api/internal/stellar-payment`.
 //
-// Deploy this as its own small process (Fly.io, Railway, a bare VM — nothing
-// exotic; it just needs to stay running and reach both Horizon and this
-// app's APP_BASE_URL). It needs NO database or messaging credentials of its
-// own: STELLAR_STREAM_WORKER_SECRET plus network access is the whole surface.
-//
-// Run with: tsx workers/stellar-stream-worker.ts
+// Run with: npx tsx workers/stellar-stream-worker.ts
 
 export {};
 
 import { Horizon } from "@stellar/stellar-sdk";
 import { horizonUrl, usdcAsset } from "@/lib/wallet/network";
+import { getPolicyContractId } from "@/lib/wallet/policy-contract";
+import { pollContractEvents } from "@/lib/wallet/rpc";
 import type { IncomingPayment } from "@/lib/wallet/stellar-stream";
 
 const APP_BASE_URL = requireEnv("APP_BASE_URL");
 const WORKER_SECRET = requireEnv("STELLAR_STREAM_WORKER_SECRET");
 const ENDPOINT = `${APP_BASE_URL.replace(/\/$/, "")}/api/internal/stellar-payment`;
+const RPC_POLL_INTERVAL_MS = Number(process.env.STELLAR_RPC_POLL_MS || "5000");
 
 function requireEnv(name: string): string {
   const value = process.env[name];
@@ -52,14 +52,6 @@ async function forwardPayment(payment: IncomingPayment): Promise<void> {
   });
 
   if (!res.ok) {
-    // Logged, not thrown: the app-side route only advances its own cursor on
-    // success, so a failed delivery here is safely retried the next time
-    // this same operation is replayed — which happens automatically on the
-    // NEXT worker restart, since the app's cursor was never advanced past it.
-    // Within this run, the stream keeps flowing regardless of one delivery
-    // failure; that is the correct tradeoff for a payments feed, where
-    // stalling everything behind one bad delivery would be worse than
-    // occasionally relying on the restart-level retry.
     console.error("[stellar-stream-worker] delivery failed", {
       operationId: payment.operationId,
       status: res.status,
@@ -67,12 +59,77 @@ async function forwardPayment(payment: IncomingPayment): Promise<void> {
   }
 }
 
-async function main() {
+function stroopsToUsdcString(raw: unknown): string | null {
+  if (typeof raw !== "bigint" && typeof raw !== "number" && typeof raw !== "string") {
+    return null;
+  }
+  const n = BigInt(raw);
+  if (n <= BigInt(0)) return null;
+  const whole = n / BigInt(10_000_000);
+  const frac = (n % BigInt(10_000_000)).toString().padStart(7, "0").replace(/0+$/, "");
+  return frac ? `${whole}.${frac}` : whole.toString();
+}
+
+async function runRpcEventPoller(contractId: string): Promise<void> {
+  const configuredUsdc = usdcAsset();
+  let cursor: string | undefined;
+  let nextLedger: number | undefined;
+
+  console.log("[stellar-stream-worker] starting Stellar RPC getEvents poller", {
+    contractId,
+    pollMs: RPC_POLL_INTERVAL_MS,
+  });
+
+  for (;;) {
+    try {
+      const batch = await pollContractEvents({
+        contractId,
+        cursor,
+        startLedger: nextLedger,
+      });
+
+      for (const ev of batch.events) {
+        if (ev.topicName !== "send_executed" && ev.topicName !== "hold_released") {
+          continue;
+        }
+        const from = typeof ev.topics[1] === "string" ? ev.topics[1] : "";
+        const to = typeof ev.topics[2] === "string" ? ev.topics[2] : "";
+        const val = ev.value as { amount?: unknown } | null;
+        const amount = stroopsToUsdcString(val?.amount);
+        if (!from || !to || !amount) continue;
+
+        await forwardPayment({
+          operationId: ev.id,
+          pagingToken: ev.id,
+          txHash: ev.txHash,
+          from,
+          to,
+          assetType: "credit_alphanum4",
+          assetCode: configuredUsdc.code,
+          assetIssuer: configuredUsdc.issuer,
+          amount,
+        });
+      }
+
+      if (batch.nextCursor) {
+        cursor = batch.nextCursor;
+      } else {
+        nextLedger = batch.latestLedger + 1;
+      }
+    } catch (err) {
+      console.error("[stellar-stream-worker] RPC poll error", err);
+    }
+
+    await new Promise((resolve) => setTimeout(resolve, RPC_POLL_INTERVAL_MS));
+  }
+}
+
+async function runHorizonStream(): Promise<void> {
   const server = new Horizon.Server(horizonUrl());
   const configuredUsdc = usdcAsset();
   const cursor = await fetchStartingCursor();
 
-  console.log("[stellar-stream-worker] starting", {
+  console.log("[stellar-stream-worker] starting Horizon USDC-filtered stream", {
     cursor,
     horizon: horizonUrl(),
     asset: `${configuredUsdc.code}:${configuredUsdc.issuer.slice(0, 6)}…`,
@@ -84,14 +141,9 @@ async function main() {
     .stream({
       onmessage: (record) => {
         if (!("type" in record) || record.type !== "payment") {
-          // create_account, path_payment, account_merge, etc. — this app
-          // only ever sends and expects classic Payment operations.
           return;
         }
 
-        // Pre-filter on the configured (code, issuer) pair before making an
-        // HTTP hop into Vercel so unrelated XLM and third-party asset traffic
-        // does not flood /api/internal/stellar-payment.
         if (
           record.asset_type === "native" ||
           record.asset_code !== configuredUsdc.code ||
@@ -115,12 +167,23 @@ async function main() {
         void forwardPayment(payment);
       },
       onerror: (event) => {
-        // The SDK's own EventSource reconnects on transient errors using its
-        // in-memory last-event-id — this is diagnostic logging, not a signal
-        // to restart the process.
         console.error("[stellar-stream-worker] stream error", event);
       },
     });
+}
+
+async function main() {
+  const eventSource = process.env.STELLAR_EVENT_SOURCE?.trim().toLowerCase();
+  const contractId = getPolicyContractId();
+  if (
+    (eventSource === "rpc" || process.env.STELLAR_USE_POLICY_CONTRACT === "true") &&
+    contractId
+  ) {
+    await runRpcEventPoller(contractId);
+    return;
+  }
+
+  await runHorizonStream();
 }
 
 main().catch((err) => {

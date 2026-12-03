@@ -63,7 +63,7 @@ export async function provisionWalletForUser(
       await saveWalletKeys({ userId, address, secretCiphertext });
     }
 
-    await fundTestnetAccountIfNeeded(address);
+    await fundTestnetAccountIfNeeded(address, secretCiphertext);
     await establishUsdcTrustline(address, secretCiphertext);
     await setWalletActive({ userId, address });
 
