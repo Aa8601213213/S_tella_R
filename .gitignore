@@ -44,4 +44,5 @@ next-env.d.ts
 
 # rust / stellar smart contracts
 /target
+contracts/tella-policy/test_snapshots/test/prop_invariants/
 

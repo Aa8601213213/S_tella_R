@@ -37,3 +37,13 @@ create table if not exists public.tella_pending_action (
 
 create index if not exists tella_pending_action_expires_at_idx
   on public.tella_pending_action(expires_at);
+
+-- Ensure Supabase service_role (including sb_secret_* keys) can access
+-- all current and subsequently created tables, sequences, and functions.
+grant usage on schema public to service_role;
+grant all privileges on all tables in schema public to service_role;
+grant all privileges on all sequences in schema public to service_role;
+grant execute on all functions in schema public to service_role;
+alter default privileges in schema public grant all privileges on tables to service_role;
+alter default privileges in schema public grant all privileges on sequences to service_role;
+alter default privileges in schema public grant execute on functions to service_role;

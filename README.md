@@ -2,13 +2,13 @@
 
 [![License: MIT](https://img.shields.io/github/license/tella-cash/S_tella_R?style=flat-square)](LICENSE)
 [![CI](https://img.shields.io/github/actions/workflow/status/tella-cash/S_tella_R/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/tella-cash/S_tella_R/actions/workflows/ci.yml)
-[![Built on Stellar](https://img.shields.io/badge/Stellar-Protocol%2027%20%7C%20Testnet%20MVP-7D00FF?style=flat-square)](https://stellar.org)
+[![Built on Stellar](https://img.shields.io/badge/Stellar-Protocol%2027%20%7C%20Mainnet%20Live-7D00FF?style=flat-square)](https://stellar.org)
 [![Conventional Commits](https://img.shields.io/badge/commits-conventional-fe5196?style=flat-square&logo=conventionalcommits)](https://www.conventionalcommits.org)
 
 **A conversational Stellar USDC wallet inside WhatsApp and Telegram — backed by PIN/WebAuthn confirmation, a Protocol 27 Stellar Smart Contract spend-policy & timelock escrow (`contracts/tella-policy`), and zero-login panic freeze.**
 
-> **Deployment status — read honestly before testing:**
-> - **Live Stellar Testnet MVP:** https://s-tella-r.vercel.app ([RPC & contract health](https://s-tella-r.vercel.app/api/health/stellar) · [SEP-1 `stellar.toml`](https://s-tella-r.vercel.app/.well-known/stellar.toml))
+> **Deployment status (verified live):**
+> - **Live Stellar Mainnet App:** https://s-tella-r.vercel.app ([Live Mainnet RPC & contract health](https://s-tella-r.vercel.app/api/health/stellar) · [Dynamic SEP-1 `stellar.toml`](https://s-tella-r.vercel.app/.well-known/stellar.toml))
 > - **Smart Contract (`tella-policy` — Stellar Mainnet):** **LIVE on Stellar Mainnet** at [`CBZAPWINBEP3OD5OJGF53R5FHTHDPRMU5ANA3YEKLIQBIPB42DEGMFX5`](https://stellar.expert/explorer/public/contract/CBZAPWINBEP3OD5OJGF53R5FHTHDPRMU5ANA3YEKLIQBIPB42DEGMFX5) ([deploy tx](https://stellar.expert/explorer/public/tx/b5dd323a0d571244af75053d64801638424522e3c610d60f76a835cc7742f2d2) · [live `set_policy` tx](https://stellar.expert/explorer/public/tx/b174113532eae151f9172a42410a2061bf8211c96d25d8d16617021f601c3910)), tracked in [`.deployments/mainnet.json`](.deployments/mainnet.json).
 > - **Smart Contract (`tella-policy` — Stellar Testnet):** **LIVE on Stellar Testnet** at [`CCLQQY5T4EL4X63EBIYVU72Q4XW2WDNZGCVIUQW6PKPSNHDMU6YLGW4L`](https://stellar.expert/explorer/testnet/contract/CCLQQY5T4EL4X63EBIYVU72Q4XW2WDNZGCVIUQW6PKPSNHDMU6YLGW4L) ([deploy tx](https://stellar.expert/explorer/testnet/tx/4557f92769c43ff174e2e070e78fb77bd74c0bf403046c59a5e43cca337a5756) · [live `set_policy` tx](https://stellar.expert/explorer/testnet/tx/05e2e53b46315bcbc38651ea03758bb6a3b5751933af38b6747f7abc136ef709)), tracked in [`.deployments/testnet.json`](.deployments/testnet.json).
 > - **Separation note:** Do **not** confuse this repo with `tella.cash`, which serves the separate Circle/Arc repository (`tella-cash/tella-cash`).
@@ -50,7 +50,7 @@ Sending USDC still means downloading a wallet app, protecting a seed phrase, and
 
 ## How it works
 
-1. **Message the bot** on WhatsApp or Telegram; a Stellar testnet wallet is provisioned and given its USDC trustline automatically on first contact.
+1. **Message the bot** on WhatsApp or Telegram; a Stellar wallet is provisioned and given its USDC trustline automatically on first contact.
 2. **Send by phone number, saved contact name, or Stellar `G...` address** — e.g. `send 5 usdc to +234801…`, `send 10 to amara`, or `balance`.
 3. **Confirm on a secure page** using WebAuthn (Face ID / fingerprint) or PIN.
 4. **Large sends enter a 24-hour timelock** (`lib/sends/tiers.ts` and on-chain via `contracts/tella-policy`), where the owner can cancel at any time before release.
@@ -65,9 +65,9 @@ Sending USDC still means downloading a wallet app, protecting a seed phrase, and
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the full system diagram, 3-tier storage/TTL layout, authorization tree, and Mainnet cutover plan.
 
 - **Smart contract:** [`contracts/tella-policy/src/lib.rs`](contracts/tella-policy/src/lib.rs) (`soroban-sdk` v27, `wasm32v1-none` ≤ 128 KB, atomic `__constructor`, `#[contractevent]`, `#[contracterror]`, fine-grained `persistent()` storage + proactive `extend_ttl`, outer-layer `require_auth()`).
-- **Contract deployment script:** [`scripts/deploy-policy-contract.sh`](scripts/deploy-policy-contract.sh) targeting `.deployments/testnet.json` and `.deployments/mainnet.json`.
+- **Contract deployment scripts:** [`scripts/deploy-policy-contract.sh`](scripts/deploy-policy-contract.sh) & [`scripts/deploy-policy-contract.ps1`](scripts/deploy-policy-contract.ps1) targeting `.deployments/testnet.json` and `.deployments/mainnet.json`.
 - **Stellar RPC & contract client:** [`lib/wallet/rpc.ts`](lib/wallet/rpc.ts) and [`lib/wallet/policy-contract.ts`](lib/wallet/policy-contract.ts).
-- **SEP-1 metadata:** [`public/.well-known/stellar.toml`](public/.well-known/stellar.toml).
+- **Dynamic SEP-1 metadata:** [`app/.well-known/stellar.toml/route.ts`](app/.well-known/stellar.toml/route.ts).
 
 ---
 
@@ -78,7 +78,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the full system diagram, 3-tier stora
 | Smart Contract | Rust, `soroban-sdk` v27 (`wasm32v1-none`), Stellar Asset Contract (USDC SAC) |
 | Framework | Next.js 16 (App Router), React 19, TypeScript (strict), Tailwind CSS v4 |
 | Blockchain Client | `@stellar/stellar-sdk` v17 — Stellar RPC (`rpc.Server`) + Horizon streaming |
-| Database | Supabase (Postgres) with 28 numbered migrations & RLS |
+| Database | Supabase (Postgres) with 30 numbered migrations (`0000`–`0029`) & RLS |
 | Messaging | Twilio + Meta Cloud API (WhatsApp), Telegram Bot API |
 | Device Auth | WebAuthn (`@simplewebauthn`) + scrypt PIN with DB-enforced rate limiting |
 | Intent Parsing | Local deterministic decoder by default (`lib/sendam-ai/local-fallback.ts`); optional external `sendam-ai` |

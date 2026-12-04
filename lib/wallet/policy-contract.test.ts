@@ -53,10 +53,11 @@ const CHECKS: Check[] = [
       ),
   ],
   [
-    "returns null on PUBLIC mainnet while mainnet.json contractId is pending_deploy",
+    "resolves deployed mainnet contract ID from .deployments/mainnet.json when override is unset",
     () =>
       withEnv({ STELLAR_NETWORK: "PUBLIC", STELLAR_POLICY_CONTRACT_ID: undefined }, () =>
-        getPolicyContractId() === null,
+        getPolicyContractId() ===
+        "CBZAPWINBEP3OD5OJGF53R5FHTHDPRMU5ANA3YEKLIQBIPB42DEGMFX5",
       ),
   ],
   [
