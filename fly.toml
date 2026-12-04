@@ -9,14 +9,14 @@
 #     STELLAR_STREAM_WORKER_SECRET="<same-secret-as-vercel>"
 #   fly deploy -c fly.toml
 
-app = "tella-stellar-worker"
+app = "s-tella-r"
 primary_region = "iad"
 
 [build]
   dockerfile = "Dockerfile.worker"
 
 [processes]
-  worker = "npx tsx workers/stellar-stream-worker.ts"
+  app = "npx tsx workers/stellar-stream-worker.ts"
 
 [[vm]]
   memory = "256mb"

@@ -2,7 +2,7 @@
 # Deploy to Fly.io (`fly deploy -c fly.toml`), Railway, or Render Background Worker.
 FROM node:22-alpine
 
-RUN corepack enable && corepack prepare pnpm@10 --activate
+RUN corepack enable && corepack prepare pnpm@12 --activate
 
 WORKDIR /app
 
