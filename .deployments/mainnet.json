@@ -2,9 +2,13 @@
   "network": "PUBLIC",
   "protocol": 27,
   "contractName": "tella-policy",
-  "contractId": "",
+  "contractId": "CBZAPWINBEP3OD5OJGF53R5FHTHDPRMU5ANA3YEKLIQBIPB42DEGMFX5",
   "usdcSacId": "CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75",
-  "status": "pending_deploy",
-  "deployedAt": null,
-  "deployTxHash": null
+  "wasmHash": "dee05105aff34198a4d7307685eb79cfccf2dcba7648e5505af632653ee6e20a",
+  "admin": "GCO56Q2P4BQVOKG7K2FNDQBSEQBMWVP4652SDBQHBEYACHTHPYBHOZQQ",
+  "status": "deployed",
+  "deployedAt": "2026-12-04T00:07:52Z",
+  "wasmUploadTxHash": "34ebe1088c9b990d74d54817e94ea2247f97f374218c2bf9c15209cf03a0feea",
+  "deployTxHash": "b5dd323a0d571244af75053d64801638424522e3c610d60f76a835cc7742f2d2",
+  "smokeTxHash": "b174113532eae151f9172a42410a2061bf8211c96d25d8d16617021f601c3910"
 }

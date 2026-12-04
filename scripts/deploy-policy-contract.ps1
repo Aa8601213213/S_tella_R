@@ -13,7 +13,8 @@ param(
   [string]$Network = "mainnet",
   [Parameter(Mandatory = $true)]
   [string]$SourceAccount,
-  [string]$AdminAddress = ""
+  [string]$AdminAddress = "",
+  [string]$RpcUrl = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -23,6 +24,10 @@ if ($Network -eq "mainnet") {
   $manifestPath = ".deployments/mainnet.json"
   $usdcSac = "CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75"
   $netLabel = "PUBLIC"
+  $passphrase = "Public Global Stellar Network ; September 2015"
+  if (-not $RpcUrl) {
+    $RpcUrl = if ($env:STELLAR_MAINNET_RPC_URL) { $env:STELLAR_MAINNET_RPC_URL } else { "https://mainnet.sorobanrpc.com" }
+  }
   if (-not $AdminAddress) {
     throw "Mainnet deploys MUST specify -AdminAddress (use a hardware wallet or multisig account, not a hot CLI key)."
   }
@@ -31,6 +36,10 @@ if ($Network -eq "mainnet") {
   $manifestPath = ".deployments/testnet.json"
   $usdcSac = "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA"
   $netLabel = "TESTNET"
+  $passphrase = "Test SDF Network ; September 2015"
+  if (-not $RpcUrl) {
+    $RpcUrl = if ($env:STELLAR_TESTNET_RPC_URL) { $env:STELLAR_TESTNET_RPC_URL } else { "https://soroban-testnet.stellar.org" }
+  }
   if (-not $AdminAddress) {
     $AdminAddress = (stellar keys address $SourceAccount).Trim()
   }
@@ -47,22 +56,27 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 $wasm = "target/wasm32v1-none/release/tella_policy.wasm"
 $size = (Get-Item $wasm).Length
 $wasmHash = (Get-FileHash $wasm -Algorithm SHA256).Hash.ToLower()
-Write-Host ("Compiled $wasm: $size bytes ({0:N2} KB / 128 KB limit) | sha256=$wasmHash" -f ($size / 1024))
+Write-Host ("Compiled ${wasm}: $size bytes ({0:N2} KB / 128 KB limit) | sha256=$wasmHash" -f ($size / 1024))
 if ($size -gt 131072) {
   throw "WASM exceeds 128 KB Stellar limit ($size bytes)"
 }
 
-Write-Host "`n==> 3. Deploying tella-policy to Stellar $cliNet (admin=$AdminAddress, token=$usdcSac)..."
-$out = stellar contract deploy `
+Write-Host "`n==> 3. Deploying tella-policy to Stellar $cliNet via $RpcUrl (admin=$AdminAddress, token=$usdcSac)..."
+$prevEap = $ErrorActionPreference
+$ErrorActionPreference = "Continue"
+$out = & stellar contract deploy `
   --wasm $wasm `
   --source-account $SourceAccount `
-  --network $cliNet `
+  --rpc-url $RpcUrl `
+  --network-passphrase $passphrase `
   -- `
   --admin $AdminAddress `
   --token $usdcSac 2>&1
+$deployExit = $LASTEXITCODE
+$ErrorActionPreference = $prevEap
 
 $out | ForEach-Object { Write-Host $_ }
-if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+if ($deployExit -ne 0) { exit $deployExit }
 
 $lines = $out | ForEach-Object { "$_" }
 $contractId = ($lines | Where-Object { $_ -match "^C[A-Z2-7]{55}$" } | Select-Object -Last 1).Trim()
@@ -91,4 +105,5 @@ $manifest | ConvertTo-Json -Depth 4 | Set-Content -Path $manifestPath -Encoding 
 Write-Host "`n==> Updated $manifestPath with contractId=$contractId"
 
 Write-Host "`n==> 4. Verifying live on-chain via Stellar RPC..."
+if ($Network -eq "mainnet") { $env:STELLAR_MAINNET_RPC_URL = $RpcUrl }
 npx tsx scripts/verify-deployments.ts --live
