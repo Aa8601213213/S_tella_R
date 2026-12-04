@@ -1,0 +1,11 @@
+target/
+node_modules/
+.next/
+.git/
+.vercel/
+contracts/
+public/
+migrations/
+docs/
+*.log
+.env*
